@@ -10789,10 +10789,10 @@ v21715IntegrityIssues=function(){
 const v2234BasePayoutValidation=v2221ValidatePlatformNetPay;
 v2221ValidatePlatformNetPay=function(){return v2234Completed(bookingCache.find(b=>b.id===$('editId')?.value))||v2234BasePayoutValidation();};
 const v2234BaseConflict=findBookingConflict;
-findBookingConflict=async function(data,id=''){
+findBookingConflict=async function(data,id='',allowMatchingRequestIcal=false){
  const existing=bookingCache.find(b=>b.id===id);
  if(id&&v2234Completed(existing))return null;
- return v2234BaseConflict(data,id);
+ return v2234BaseConflict(data,id,allowMatchingRequestIcal);
 };
 const v2234BaseCheckWrite=v218CheckBookingWrite;
 v218CheckBookingWrite=function(ref,before,next){
