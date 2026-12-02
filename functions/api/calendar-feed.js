@@ -14,7 +14,7 @@ export async function onRequestGet({request,env}) {
     });
     if(!response.ok)return new Response(`${source.label} upstream HTTP ${response.status}`,{status:502,headers});
     const text=await readCalendar(response);
-    return new Response(text,{status:200,headers});
+    return new Response(platform==='booking'?sanitizeBooking(text):text,{status:200,headers});
   }catch{
     return new Response(`${source.label} calendar fetch failed.`,{status:502,headers});
   }
@@ -36,4 +36,20 @@ async function readCalendar(response){
   }finally{reader.releaseLock();}
   if(!/BEGIN:VCALENDAR/i.test(text)||!/END:VCALENDAR/i.test(text))throw new Error('Invalid calendar');
   return text;
+}
+
+// Expose only occupancy dates for Booking.com, without guest data or reservation tokens.
+function sanitizeBooking(text){
+  const out=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//THE 5R VILLA//Occupancy//EN'];
+  const unfolded=text.replace(/\r?\n[ \t]/g,'');
+  for(const raw of unfolded.split('BEGIN:VEVENT').slice(1)){
+    const block=raw.split('END:VEVENT')[0];
+    if(/^STATUS:CANCELLED\s*$/im.test(block))continue;
+    const start=(block.match(/^DTSTART(?:;[^:]*)?:(\d{8})(?:T\d{6}Z?)?\s*$/m)||[])[1];
+    const end=(block.match(/^DTEND(?:;[^:]*)?:(\d{8})(?:T\d{6}Z?)?\s*$/m)||[])[1];
+    if(!start||!end||start>=end)throw new Error('Invalid event dates');
+    out.push('BEGIN:VEVENT',`UID:booking-${start}-${end}`,`DTSTART;VALUE=DATE:${start}`,`DTEND;VALUE=DATE:${end}`,'END:VEVENT');
+  }
+  out.push('END:VCALENDAR');
+  return out.join('\r\n')+'\r\n';
 }
