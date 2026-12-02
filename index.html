@@ -2433,7 +2433,7 @@ async function findBookingConflict(data, editId=""){
   if(
    editId &&
    d.icalManaged===true &&
-   calendarPlatform==="airbnb"
+   ["airbnb","booking.com"].includes(calendarPlatform)
   ){
    const blockIn=String(d.checkIn||"");
    const blockOut=String(d.checkOut||"");
@@ -2447,10 +2447,10 @@ async function findBookingConflict(data, editId=""){
    // Return the exact Airbnb conflict so the explicit Override button can
    // let Admin confirm that this is the SAME booking before Save.
    // Other overlaps remain blocked as before.
-   if(editingPlatform==="airbnb" && sameOriginal && !sameProposed) continue;
+   if(editingPlatform===calendarPlatform && sameOriginal && !sameProposed) continue;
   }
 
-  if(d.icalManaged===true && calendarPlatform && calendarPlatform!=="airbnb") continue;
+  if(d.icalManaged===true && calendarPlatform && !["airbnb","booking.com"].includes(calendarPlatform)) continue;
   const status=String(d.status||"").trim().toLowerCase();
   if(status && !["booked","confirmed","confirm"].includes(status)) continue;
   if(!overlaps(String(d.checkIn||""),String(d.checkOut||""))) continue;
@@ -2513,7 +2513,10 @@ function isExactConflictRange(conflict,checkIn,checkOut){
 }
 
 function isAirbnbIcalOverrideEligible(data,conflict,editId=$("editId")?.value||""){
- if(!isAirbnbConflict(conflict)||conflict.overrideBlocked)return false;
+ if(conflict.overrideBlocked)return false;
+ const source=String(conflict.calendarPlatform||conflict.platform||conflict.source||"").trim().toLowerCase();
+ if(source==="booking.com")return String(data.platform||"").trim().toLowerCase()==="booking.com" && conflict.sourceType==="publicAvailability" && conflict.icalManaged===true && isExactConflictRange(conflict,data.checkIn,data.checkOut);
+ if(!isAirbnbConflict(conflict))return false;
  if(editId)return true;
  return String(data.platform||"").trim().toLowerCase()==="direct" &&
   conflict.sourceType==="publicAvailability" &&
@@ -5164,7 +5167,8 @@ setTimeout(()=>{try{v2171EnsureSafetyPanel();v2171UpdateBackupStatus();v2171Rend
 // Feed URLs stay server-side in a Netlify Function; they are not exposed here.
 // ============================================================
 const V2172_CAL_SOURCES=[
- {key:"airbnb",platform:"Airbnb",label:"Airbnb",short:"A",cls:"airbnb"}
+ {key:"airbnb",platform:"Airbnb",label:"Airbnb",short:"A",cls:"airbnb"},
+ {key:"booking",platform:"Booking.com",label:"Booking.com",short:"B",cls:"booking"}
 ];
 let v2172ExternalCalendarCache=[];
 let v2172CalendarFeedState={status:"pending",lastSuccessAt:"",error:""};
@@ -5173,7 +5177,7 @@ let v2172SyncInFlight=null;
 
 function v2172IsAirbnbBlock(data){
  const platform=String(data?.calendarPlatform||data?.platform||data?.source||"").trim().toLowerCase();
- return platform==="airbnb" && !!data.checkIn && !!data.checkOut;
+ return ["airbnb","booking.com"].includes(platform) && !!data.checkIn && !!data.checkOut;
 }
 
 function v2172SourceMeta(platform){
@@ -5228,7 +5232,11 @@ async function v2172LoadExternalCalendarCache(){
   });
   // A fresh feed takes precedence over historical mirrored records and older reads.
   if(requestId===v2172CalendarCacheRequest && !v2172CalendarFeedState.lastSuccessAt){
-   v2172ExternalCalendarCache=managed.length?managed:legacy;
+   v2172ExternalCalendarCache=V2172_CAL_SOURCES.flatMap(source=>{
+    const matches=row=>String(row.calendarPlatform||row.platform||row.source||"").toLowerCase()===source.platform.toLowerCase();
+    const current=managed.filter(matches);
+    return current.length?current:legacy.filter(matches);
+   });
    v2169RenderMiniCalendar();
   }
   return v2172ExternalCalendarCache;
@@ -5240,7 +5248,7 @@ async function v2172LoadExternalCalendarCache(){
 
 async function v2175PurgeRemovedOtaBlocks(){
  try{
-  const removedPlatforms=new Set(["agoda","booking.com","booking","trip.com","trip"]);
+  const removedPlatforms=new Set(["agoda","trip.com","trip"]);
   const snap=await getDocs(collection(db,"publicAvailability"));let removed=0;
   for(const ds of snap.docs){
    const d=ds.data()||{};
@@ -5281,7 +5289,7 @@ async function v2172SyncOne(source){
  const expectedEvents=eventBlocks.filter(block=>!/^STATUS:CANCELLED\s*$/im.test(block));
  const today=localTodayISO();
  const hasFutureBookings=(Array.isArray(bookingCache)?bookingCache:[]).some(b=>
-  String(b.platform||"").trim().toLowerCase()==="airbnb" &&
+  String(b.platform||"").trim().toLowerCase()===source.platform.toLowerCase() &&
   !["cancelled","rejected"].includes(String(b.status||"").toLowerCase()) &&
   !b.isTrashed && String(b.checkOut||"").slice(0,10)>today
  );
@@ -5305,8 +5313,7 @@ async function v2172SyncOne(source){
  }
  let removed=0;for(const id of old){if(!live.has(id)){await deleteDoc(doc(db,"publicAvailability",id));removed++;}}
  ++v2172CalendarCacheRequest;
- v2172ExternalCalendarCache=events;
- v2172CalendarFeedState={status:"ready",lastSuccessAt:new Date().toISOString(),error:""};
+ v2172ExternalCalendarCache=[...v2172ExternalCalendarCache.filter(row=>String(row.platform||row.calendarPlatform||row.source||"").toLowerCase()!==source.platform.toLowerCase()),...events];
  v2169RenderMiniCalendar();
  if(card)card.className="v2172-source ok";if(meta)meta.textContent=`${events.length} blok aktif • ${removed} lama dibuang`;
  return{platform:source.platform,active:events.length,removed};
@@ -5327,6 +5334,7 @@ async function v2172RunCalendarSync(showAlert){
   try{results.push(await v2172SyncOne(source));}
   catch(e){errors.push({platform:source.platform,error:e?.message||String(e)});const card=$("v2172Src_"+source.key),meta=$("v2172Meta_"+source.key);if(card)card.className="v2172-source err";if(meta)meta.textContent="Gagal: "+(e?.message||e);}
  }
+ if(!errors.length)v2172CalendarFeedState={status:"ready",lastSuccessAt:new Date().toISOString(),error:""};
  if(errors.length){
   v2172CalendarFeedState.status="error";
   v2172CalendarFeedState.error=errors.map(x=>x.error).join(" / ");
@@ -5334,11 +5342,11 @@ async function v2172RunCalendarSync(showAlert){
  if(st){
   const total=results.reduce((s,x)=>s+x.active,0);
   st.className="v2172-status "+(errors.length?"err":"ok");
-  st.textContent=errors.length?`Sync selesai sebahagian: ${results.length}/1 berjaya • ${total} blok aktif • ${errors.length} gagal`:`✅ Airbnb calendar synced • ${total} blok aktif`;
+  st.textContent=errors.length?`Sync selesai sebahagian: ${results.length}/${V2172_CAL_SOURCES.length} berjaya • ${total} blok aktif • ${errors.length} gagal`:`✅ Airbnb + Booking.com synced • ${total} blok aktif`;
  }
  if(showAlert){
   if(errors.length)alert("Airbnb sync gagal. Data terakhir dikekalkan.\n"+v2172CalendarFeedState.error);
-  else alert(`Airbnb calendar berjaya sync • ${v2172ExternalCalendarCache.length} blok aktif.`);
+  else alert(`Airbnb + Booking.com berjaya sync • ${v2172ExternalCalendarCache.length} blok aktif.`);
  }
  return{results,errors};
 }
@@ -5348,7 +5356,7 @@ function v2172EnsureCalendarSyncPanel(){
  const panel=$("v214DashboardPanel"),dash=$("v60Dashboard");if(!panel||$("v2172CalendarSyncCard"))return;
  if(dash&&dash.parentElement!==panel)return;
  const card=document.createElement("div");card.id="v2172CalendarSyncCard";card.className="v2172-card";
- card.innerHTML=`<div class="v2172-head"><div><h3>External Calendar Sync</h3><div class="v2172-sub">Airbnb → public availability. Direct booking tetap datang dari Admin.</div></div><span class="v2171-safe-badge">1 OTA feed</span></div>
+ card.innerHTML=`<div class="v2172-head"><div><h3>External Calendar Sync</h3><div class="v2172-sub">Airbnb + Booking.com → public availability. Direct booking datang dari Admin.</div></div><span class="v2171-safe-badge">2 OTA feeds</span></div>
  <div class="v2172-actions"><button id="v2172SyncAll" class="blue" type="button">Sync All Calendars</button><button id="v2172ReloadCache" class="gray" type="button">Reload Calendar Data</button></div>
  <div class="v2172-grid">${V2172_CAL_SOURCES.map(s=>`<div id="v2172Src_${s.key}" class="v2172-source"><div class="name"><span class="v2172-key ${s.cls}">${s.short}</span>${s.label}</div><div id="v2172Meta_${s.key}" class="meta">Belum sync sesi ini</div></div>`).join("")}</div>
  <div id="v2172CalendarStatus" class="v2172-status">Feed URL disimpan server-side. Preview HTML tidak mendedahkan token calendar.</div>`;
@@ -8667,7 +8675,7 @@ function v2194ClassifyExternal(ext){
  const manual=v2194ManualCloseInfo(ci,co);
  const admin=v2194ActiveAdmin().filter(x=>v2194Overlap(ci,co,String(x.d.checkIn||"").slice(0,10),String(x.d.checkOut||"").slice(0,10)));
  const exact=admin.filter(x=>String(x.d.checkIn||"").slice(0,10)===ci&&String(x.d.checkOut||"").slice(0,10)===co);
- const exactAirbnb=exact.find(x=>String(x.d.platform||"").trim().toLowerCase()==="airbnb");
+ const exactAirbnb=exact.find(x=>String(x.d.platform||"").trim().toLowerCase()===String(ext.platform||"Airbnb").trim().toLowerCase());
  const anyDirect=admin.find(x=>String(x.d.platform||"").trim().toLowerCase()==="direct");
 
  // DIRECT RULE:
@@ -8764,18 +8772,18 @@ function v2194RenderTallyCard(target){
   const has=x.admins.length||x.exts.length,admin=x.admins[0],ext=x.exts[0],state=x.primary;
   const adminName=admin?(admin.d.guestName||admin.d.guest||"Guest"):"—";
   const adminPlatform=admin?String(admin.d.platform||""):"";
-  const abnbText=ext?"ABNB ✓":"ABNB —";
+  const abnbText=ext?`${v2172SourceMeta(ext.d.platform).short} ✓`:"OTA —";
   let adminText=admin?`ADMIN ${adminPlatform==="Direct"?"DIRECT ":""}${adminName}`:"ADMIN —";
   const badge=state?`<span class="v2194-state ${v2194StateClass(state.code)}">${v2194Esc(state.label)}</span>`:"";
   cells+=`<div class="v2194-day ${has?"clickable":""} ${k===today?"today":""}" data-v2194-date="${k}" ${has?`onclick="v2194OpenDate('${k}')"`:""}><div class="v2194-num">${day}</div><span class="v2194-slot ${ext?"abnb":"none"}">${v2194Esc(abnbText)}</span><span class="v2194-slot ${admin?(adminPlatform==="Direct"?"direct":"admin"):"none"}">${v2194Esc(adminText)}</span>${badge}</div>`;
  }
  card.innerHTML=`
   <div class="v2194-tally-head">
-   <div><div class="v2194-tally-title">📅 AIRBNB ↔ ADMIN TALLY</div><div class="v2194-tally-sub">Tally ikut RANGE Check-in → Check-out. Paparan dihadkan 6 bulan: bulan semasa + 5 bulan seterusnya. Tarikh sama = TALLY. Range berbeza = DATE MISMATCH. Manual close tidak dikira guest.</div></div>
+   <div><div class="v2194-tally-title">📅 AIRBNB + BOOKING.COM ↔ ADMIN TALLY</div><div class="v2194-tally-sub">Tally ikut RANGE Check-in → Check-out. Paparan dihadkan 6 bulan: bulan semasa + 5 bulan seterusnya. Tarikh sama = TALLY. Range berbeza = DATE MISMATCH. Manual close tidak dikira guest.</div></div>
    <div class="v2194-nav"><button type="button" onclick="v2194Move(-1)" ${v2201AtMin(v2194TallyDate)?"disabled":""}>‹</button><button type="button" onclick="v2194Today()">Today</button><strong class="v2194-month">${v2194Esc(v2194MonthLabel(y,m))}</strong><button type="button" onclick="v2194Move(1)" ${v2201AtMax(v2194TallyDate)?"disabled":""}>›</button></div>
   </div>
   <div class="v2194-grid">${cells}</div>
-  <div class="v2194-legend"><span>ABNB = iCal Airbnb</span><span>ADMIN = rekod guest sistem</span><span>TALLY ✓ = range sama</span><span>DATE MISMATCH = range tak sama</span><span>MANUAL CLOSE = bukan guest</span></div>`;
+  <div class="v2194-legend"><span>A = Airbnb · B = Booking.com</span><span>ADMIN = rekod guest sistem</span><span>TALLY ✓ = range sama</span><span>DATE MISMATCH = range tak sama</span><span>MANUAL CLOSE = bukan guest</span></div>`;
 }
 function v2194RenderAllTally(){
  v2194RenderTallyCard("upcoming");
@@ -8974,7 +8982,7 @@ function v2195MonthIssues(monthKey){
   .filter(e=>String(e.checkOut||"").slice(0,10)>today)
   .filter(e=>!(typeof v2194ManualCloseInfo==="function"&&v2194ManualCloseInfo(String(e.checkIn||"").slice(0,10),String(e.checkOut||"").slice(0,10)).manual));
  const admins=(Array.isArray(bookingCache)?bookingCache:[])
-  .filter(b=>["airbnb","direct"].includes(String(b.platform||"").trim().toLowerCase()))
+  .filter(b=>["airbnb","booking.com","direct"].includes(String(b.platform||"").trim().toLowerCase()))
   .filter(b=>!["cancelled","rejected"].includes(String(b.status||"").toLowerCase()))
   .filter(b=>String(b.checkIn||"").slice(0,7)===monthKey)
   .filter(b=>String(b.checkOut||"").slice(0,10)>today);
@@ -9016,7 +9024,7 @@ function v2195MonthIssues(monthKey){
 
 function v2195OpenMonthIssues(monthKey){
  if(v2172CalendarFeedState.status!=="ready"){
-  alert("Padanan belum disahkan. Jalankan SYNC & CHECK AIRBNB dahulu.");
+  alert("Padanan belum disahkan. Jalankan SYNC & CHECK OTA dahulu.");
   return;
  }
  const issues=v2195MonthIssues(monthKey);
@@ -9216,7 +9224,7 @@ function v2196RenderRequestCalendar(){
   const has=x.admins.length||x.exts.length||reqs.length;
   const adminName=admin?(admin.d.guestName||admin.d.guest||"Guest"):"—";
   const adminPlatform=admin?String(admin.d.platform||""):"";
-  const abnbText=ext?"ABNB ✓":"ABNB —";
+  const abnbText=ext?`${v2172SourceMeta(ext.d.platform).short} ✓`:"OTA —";
   const adminText=admin?`ADMIN ${adminPlatform==="Direct"?"DIRECT ":""}${adminName}`:"ADMIN —";
   const reqName=req?(req.r.guestName||"Guest Request"):"—";
   const reqText=req?`REQUEST ${reqName}${reqs.length>1?` +${reqs.length-1}`:""}`:"REQUEST —";
@@ -10120,9 +10128,9 @@ let v2192MonitorState={snapshot:[],changes:[],lastComparedAt:"",bootstrappedAt:"
 let v2192MonitorLoaded=false;
 
 function v2192Iso(v){return String(v||"").slice(0,10);}
-function v2192EventKey(x){return `${v2192Iso(x?.checkIn)}_${v2192Iso(x?.checkOut)}`;}
+function v2192EventKey(x){const prefix=String(x?.platform||"Airbnb").toLowerCase()==="booking.com"?"booking_":"";return `${prefix}${v2192Iso(x?.checkIn)}_${v2192Iso(x?.checkOut)}`;}
 function v2192CleanEvent(x){
- return {id:v2192EventKey(x),checkIn:v2192Iso(x?.checkIn),checkOut:v2192Iso(x?.checkOut),platform:"Airbnb"};
+ return {id:v2192EventKey(x),checkIn:v2192Iso(x?.checkIn),checkOut:v2192Iso(x?.checkOut),platform:String(x.platform||"Airbnb")};
 }
 function v2192CurrentEvents(){
  return (Array.isArray(v2172ExternalCalendarCache)?v2172ExternalCalendarCache:[])
@@ -10245,7 +10253,7 @@ function v2192Monthly(){
    !(typeof v2194ManualCloseInfo==="function" && v2194ManualCloseInfo(String(e.checkIn||"").slice(0,10),String(e.checkOut||"").slice(0,10)).manual)
   );
   const adminRows=admin.filter(b=>
-   ["airbnb","direct"].includes(String(b.platform||"").trim().toLowerCase()) &&
+   ["airbnb","booking.com","direct"].includes(String(b.platform||"").trim().toLowerCase()) &&
    v2192MonthKey(b.checkIn)===k &&
    String(b.checkOut||"").slice(0,10)>today &&
    !["cancelled","rejected"].includes(String(b.status||"").toLowerCase())
@@ -10359,20 +10367,20 @@ function v2192RenderMonitor(){
  const nError=months.reduce((s,x)=>s+Number(x.needCheck||0),0);
  const feedReady=v2172CalendarFeedState.status==="ready";
  const feedStatus=feedReady
-  ? `Airbnb disahkan • ${v2172ExternalCalendarCache.length} blok • ${new Date(v2172CalendarFeedState.lastSuccessAt).toLocaleString("ms-MY",{timeZone:"Asia/Kuala_Lumpur"})}`
+  ? `Airbnb + Booking.com disahkan • ${v2172ExternalCalendarCache.length} blok • ${new Date(v2172CalendarFeedState.lastSuccessAt).toLocaleString("ms-MY",{timeZone:"Asia/Kuala_Lumpur"})}`
   : v2172CalendarFeedState.status==="error"
    ? "Sync gagal • data terakhir dikekalkan. "+v2172CalendarFeedState.error
-   : "Menunggu pengesahan feed Airbnb. Tekan SYNC & CHECK AIRBNB.";
+   : "Menunggu pengesahan feed Airbnb. Tekan SYNC & CHECK OTA.";
  const stateText=v2192MonitorExpanded?"TUTUP DETAIL":"BUKA DETAIL";
 
  p.innerHTML=`
   <div class="v2192-head">
    <div>
-    <div class="v2192-title">🏠 AIRBNB BOOKING MONITOR</div>
-    <div class="v2192-note">Ringkasan iCal Airbnb. Tekan BUKA DETAIL hanya bila mahu semak bulan / booking baru / cancel.</div>
+    <div class="v2192-title">🏠 AIRBNB + BOOKING.COM MONITOR</div>
+    <div class="v2192-note">Ringkasan iCal Airbnb dan Booking.com. Tekan BUKA DETAIL hanya bila mahu semak bulan / booking baru / cancel.</div>
    </div>
    <div class="v2192-toolbar">
-    <button type="button" class="v2192-sync" onclick="v2192SyncAndCheck()">↻ SYNC & CHECK AIRBNB</button>
+    <button type="button" class="v2192-sync" onclick="v2192SyncAndCheck()">↻ SYNC & CHECK OTA</button>
     <button type="button" class="v2192-toggle" onclick="v2192ToggleMonitor()">${stateText}</button>
    </div>
   </div>
@@ -10436,7 +10444,7 @@ async function v2192SyncAndCheck(){
   await v2172SyncAllCalendars(true);
  }finally{
   const btn=document.querySelector("#v2192AirbnbMonitor .v2192-sync");
-  if(btn){btn.disabled=false;btn.textContent="↻ SYNC & CHECK AIRBNB";}
+  if(btn){btn.disabled=false;btn.textContent="↻ SYNC & CHECK OTA";}
   v2192RenderMonitor();
  }
 }
@@ -11253,10 +11261,10 @@ setTimeout(()=>{
       const errors=Array.isArray(result?.errors)?result.errors:[];
       if(!errors.length){
         const now=Date.now();localStorage.setItem(LAST_KEY,String(now));
-        const active=Number(result?.results?.[0]?.active);
+        const active=(result?.results||[]).reduce((sum,row)=>sum+Number(row.active||0),0);
         if(Number.isFinite(active))localStorage.setItem(COUNT_KEY,String(active));
         updateLastLine(reason);
-        if(st){st.className='v2172-status ok';st.textContent=`✅ Airbnb synced${Number.isFinite(active)?` • ${active} blok aktif`:''} • Auto sync ON`;}
+        if(st){st.className='v2172-status ok';st.textContent=`✅ Airbnb + Booking.com synced${Number.isFinite(active)?` • ${active} blok aktif`:''} • Auto sync ON`;}
       }else{
         updateLastLine('sync gagal');
         if(st){st.className='v2172-status err';st.textContent='Airbnb sync gagal • data calendar terakhir dikekalkan.';}
