@@ -2379,7 +2379,7 @@ $("save").onclick=async()=>{
 
 // V5.3: prevent double booking across Airbnb + Direct.
 // Date ranges use hotel-night semantics: [checkIn, checkOut).
-async function findBookingConflict(data, editId=""){
+async function findBookingConflict(data, editId="", allowMatchingRequestIcal=false){
  const checkIn=String(data?.checkIn||"");
  const checkOut=String(data?.checkOut||"");
  const requestedPlatform=String(data?.platform||$("platform")?.value||"").trim().toLowerCase();
@@ -2425,6 +2425,17 @@ async function findBookingConflict(data, editId=""){
   if(ownPublicId && ds.id===ownPublicId) continue;
   const d=ds.data()||{};
   const calendarPlatform=String(d.calendarPlatform||d.platform||"").trim().toLowerCase();
+
+  // A platform request may represent the same reservation as its managed iCal block.
+  // Keep scanning after an exact match so other overlapping records still block conversion.
+  if(
+   allowMatchingRequestIcal===true && !editId &&
+   d.icalManaged===true &&
+   ["airbnb","booking.com"].includes(requestedPlatform) &&
+   calendarPlatform===requestedPlatform &&
+   String(d.checkIn||"")===checkIn &&
+   String(d.checkOut||"")===checkOut
+  ) continue;
 
   // EDIT AIRBNB BOOKING FIX:
   // The Admin booking can also exist as an Airbnb iCal block in publicAvailability.
@@ -3518,18 +3529,10 @@ async function createBookingFromRequest(i){
   : "Create booking "+requestPlatform+" untuk "+(r.guestName||"guest")+"? Platform ini tidak memerlukan RM200.";
  if(!confirm(confirmText))return;
  try{
-  const conflict=await findBookingConflict({checkIn:r.checkIn,checkOut:r.checkOut,platform:requestPlatform},"");
+  const conflict=await findBookingConflict({checkIn:r.checkIn,checkOut:r.checkOut,platform:requestPlatform},"",true);
   if(conflict){
-   const exactIcalSameRange=
-    requestPlatform.toLowerCase()==="airbnb" &&
-    isAirbnbConflict(conflict) &&
-    String(conflict.sourceType||"")==="publicAvailability" &&
-    String(conflict.checkIn||"").slice(0,10)===String(r.checkIn||"").slice(0,10) &&
-    String(conflict.checkOut||"").slice(0,10)===String(r.checkOut||"").slice(0,10);
-   if(!exactIcalSameRange){
-    alert("Tarikh sudah bertindih dengan booking lain ("+(conflict.platform||conflict.source||"Booking")+": "+conflict.checkIn+" → "+conflict.checkOut+").");
-    return;
-   }
+   alert("Tarikh sudah bertindih dengan booking lain ("+(conflict.platform||conflict.source||"Booking")+": "+conflict.checkIn+" → "+conflict.checkOut+").");
+   return;
   }
   const bookingNo=await getNextBookingNo(),receiptNo=bookingNo.replace("5RV-BKG-","5RV-RCP-");
   const lockPaid=needsRm200?Number(r.lockPaid||r.lockAmount||200):0;
