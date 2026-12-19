@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>V2.23.6 · THE 5R VILLA ADMIN · BOOKING SAVE FIX</title>
+<title>V2.23.7 · THE 5R VILLA ADMIN · SAVE SAFETY</title>
 <style>
 *{box-sizing:border-box}
 body{font-family:Arial,sans-serif;background:#f4f7fb;margin:0;color:#172033}
@@ -1993,10 +1993,12 @@ async function v2232GcalPost(d,action="upsert",silent=true){
  }catch(e){console.warn("Google Calendar auto sync gagal",e);if(!silent)alert("Google Calendar sync gagal.");return {ok:false};}
 }
 async function v2232GcalSyncById(id,action="upsert"){
- if(!id)return;
- let d=(bookingCache||[]).find(x=>x.id===id);
- if(!d){try{const s=await getDoc(doc(db,"bookings",id));if(s.exists())d={id:s.id,...s.data()};}catch(e){}}
- if(d)await v2232GcalPost(d,action,true);
+ if(!id)return {ok:false};
+ try{
+  const snap=await getDoc(doc(db,"bookings",id));
+  if(!snap.exists())return {ok:false};
+  return await v2232GcalPost({...snap.data(),id:snap.id},action,true);
+ }catch(e){console.warn("Google Calendar: rekod terkini tidak dapat dibaca",e);return {ok:false};}
 }
 async function v2232GcalSyncAll(){
  if(!v2232GcalConfigured()){alert("Setup Google Calendar dahulu.");v2232GcalOpenSetup();return;}
@@ -2290,7 +2292,13 @@ $("confirmDelete").onclick=async()=>{
  }
 };
 
+let v2357SaveBusy=false;
 $("save").onclick=async()=>{
+ if(v2357SaveBusy)return;
+ v2357SaveBusy=true;
+ $("save").disabled=true;
+ $("cancelEdit").disabled=true;
+ try{
  if(!v2221ValidatePlatformNetPay())return;
  const data=formData();
 
@@ -2342,37 +2350,47 @@ $("save").onclick=async()=>{
  $("saveStatus").className="status";
  $("saveStatus").textContent=editId?"Sedang update booking...":"Sedang jana Booking No dan simpan...";
 
+ let committed=false, savedId=editId, bookingNo="";
  try{
   if(editId){
-   await updateDoc(doc(db,"bookings",editId),{
-    ...data,
-    updatedAt:serverTimestamp()
-   });
-   await v2232GcalSyncById(editId,"upsert");
-   $("saveStatus").className="status ok";
-   $("saveStatus").textContent="✅ Booking berjaya dikemas kini • Google Calendar auto-sync.";
+   await updateDoc(doc(db,"bookings",editId),{...data,updatedAt:serverTimestamp()});
+   committed=true;
   }else{
-   const bookingNo=await getNextBookingNo();
+   bookingNo=await getNextBookingNo();
    const receiptNo=bookingNo.replace("5RV-BKG-","5RV-RCP-");
-   const newBookingRef=await addDoc(collection(db,"bookings"),{
-    ...data,
-    bookingNo,
-    receiptNo,
-    createdAt:serverTimestamp(),
-    updatedAt:serverTimestamp()
-   });
-   await v2232GcalPost({id:newBookingRef.id,...data,bookingNo,receiptNo},"upsert",true);
-   $("saveStatus").className="status ok";
-   $("saveStatus").textContent="✅ Booking berjaya disimpan • Google Calendar auto-sync. Booking No: "+bookingNo;
+   const newBookingRef=await addDoc(collection(db,"bookings"),{...data,bookingNo,receiptNo,createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+   savedId=newBookingRef.id;
+   committed=true;
   }
-  await syncDirectToPublic();
-  resetDirectOverride();
-  clearForm();
-  await load();
  }catch(e){
   console.error(e);
   $("saveStatus").className="status err";
-  $("saveStatus").textContent="Error: "+e.message;
+  $("saveStatus").textContent="Booking tidak disahkan tersimpan: "+e.message;
+  return;
+ }
+ // A successful Firebase transaction is final, even if calendar sync or reload fails.
+ if(committed){
+  const success=editId?"✅ Booking berjaya dikemas kini.":"✅ Booking berjaya disimpan. Booking No: "+bookingNo;
+  $("saveStatus").className="status ok";
+  $("saveStatus").textContent=success+" Sedang sync kalendar...";
+  const warnings=[];
+  try{
+   if(v2232GcalConfigured()){
+    const result=await v2232GcalSyncById(savedId,"upsert");
+    if(!result?.ok)warnings.push("Google Calendar tidak dapat dihantar.");
+   }
+  }catch(e){console.warn("Google Calendar selepas simpan",e);warnings.push("Google Calendar tidak dapat dihantar.");}
+  try{await syncDirectToPublic();}catch(e){console.warn("Direct Calendar selepas simpan",e);warnings.push("Direct Calendar belum sync. Tekan Refresh / Sync Calendar.");}
+  try{resetDirectOverride();clearForm();}catch(e){console.warn("Reset borang selepas simpan",e);warnings.push("Refresh aplikasi sebelum edit lagi.");}
+  try{await load();}catch(e){console.warn("Refresh selepas simpan",e);warnings.push("Paparan belum refresh.");}
+  $("saveStatus").className="status ok";
+  $("saveStatus").textContent=success+(warnings.length?" "+warnings.join(" "):"");
+  if(warnings.length){alert(success+"\n"+warnings.join("\n")+"\nJangan buat booking/bayaran yang sama sekali lagi.");}
+ }
+ }finally{
+  v2357SaveBusy=false;
+  $("save").disabled=false;
+  $("cancelEdit").disabled=false;
  }
 };
 
