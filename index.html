@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>V2.18.4 · THE 5R VILLA ADMIN LIVE DATA · NO FLOW FIX</title>
+<title>V2.23.6 · THE 5R VILLA ADMIN · BOOKING SAVE FIX</title>
 <style>
 *{box-sizing:border-box}
 body{font-family:Arial,sans-serif;background:#f4f7fb;margin:0;color:#172033}
@@ -6959,7 +6959,7 @@ function v218RefundAppendInfo(ref,before,next){
  const appendOnly=cachedTx.every(x=>newKeys.has(v218TxKey(x))) && additions.length>0;
  return {cached,cachedTx,additions,refundAdditions,appendOnly};
 }
-function v218CheckBookingWrite(ref,before,next){
+function v218CheckBookingWrite(ref,before,next,verifiedForm=false){
  if(ref.path.split('/')[0]!=='bookings')return;
  if(!next){
   if(V218.projectBookings([{id:ref.id,...before}]).positions[0]?.heldSen>0)
@@ -6967,13 +6967,13 @@ function v218CheckBookingWrite(ref,before,next){
   return;
  }
  const oldTx=before?.transactions||[],newTx=next.transactions||[];
- if(JSON.stringify(oldTx)!==JSON.stringify(newTx)){
+ if(!v2234Same(oldTx,newTx)){
   const info=v218RefundAppendInfo(ref,before,next);
 
   // Any append-only financial transaction (Payment / SD / Refund / charges)
   // is merged against the fresh Firestore snapshot. Editing/removing an existing
   // transaction still keeps the stale-cache conflict protection.
-  if(before&&info.cached&&JSON.stringify(info.cachedTx)!==JSON.stringify(oldTx)&&!info.appendOnly){
+  if(!verifiedForm&&before&&info.cached&&!v2234Same(info.cachedTx,oldTx)&&!info.appendOnly){
    throw Error('Booking berubah pada sesi lain. Refresh sebelum ubah bayaran.');
   }
 
@@ -7003,14 +7003,17 @@ async function v218Atomic(ref,data,mode,options){
   if(mode==='create'&&before)throw Error('Rekod telah wujud.');
 
   if(data?.__v2234EditBase&&data.__v2234EditBase.id!==ref.id)throw Error('Borang edit tidak sepadan dengan booking.');
-  data=v2234PrepareWrite(data,before);
-  let writeData=data;
+  // Keep the original form payload intact on Firestore transaction retries.
+  if(data?.__v2234EditBase?.bookingState&&!v2234Completed(data.__v2234EditBase)&&v2234Completed(before))throw Error('Booking sudah Completed pada sesi lain. Buka semula booking.');
+  const formEdit=mode==='update'&&ref.path.split('/')[0]==='bookings'&&before&&!v2234Completed(before)&&Array.isArray(data?.__v2234EditBase?.formTransactions);
+  const prepared=formEdit?v2356PrepareActiveForm(data,before):v2234PrepareWrite(data,before);
+  let writeData=prepared;
 
   // APPEND-ONLY FINANCIAL WRITE:
   // Merge newly-added payment / SD / refund / charge rows into the fresh server copy.
   // Existing server transactions are preserved. Existing rows cannot be silently edited/removed.
-  if(mode==='update'&&ref.path.split('/')[0]==='bookings'&&before&&Array.isArray(data?.transactions)){
-   const previewNext={...before,...data};
+  if(!formEdit&&mode==='update'&&ref.path.split('/')[0]==='bookings'&&before&&Array.isArray(prepared?.transactions)){
+   const previewNext={...before,...prepared};
    const info=v218RefundAppendInfo(ref,before,previewNext);
 
    if(info.appendOnly&&!v2234Completed(before)){
@@ -7026,10 +7029,10 @@ async function v218Atomic(ref,data,mode,options){
      }
     });
 
-    writeData={...data,transactions:mergedTx};
+    writeData={...prepared,transactions:mergedTx};
 
     if(typeof paymentMathFromBooking==='function'){
-     const m=paymentMathFromBooking(before,mergedTx);
+     const m=paymentMathFromBooking({...before,...writeData},mergedTx);
      writeData={
       ...writeData,
       grossDue:m.due,
@@ -7052,7 +7055,7 @@ async function v218Atomic(ref,data,mode,options){
      ? {...(before||{}),...writeData}
      : writeData;
 
-  v218CheckBookingWrite(ref,before,next);
+  v218CheckBookingWrite(ref,before,next,!!formEdit);
 
   if(ref.path.split('/')[0]==='cashbookEntries'&&next){
    if(before&&Number(writeData.financialVersion)!==Number(before.financialVersion||0))
@@ -10699,6 +10702,36 @@ function v2234MergeTx(base,proposed,server){
  }
  return result.filter(Boolean);
 }
+// V2.23.6 - Edit booking detail independently of transaction history.
+function v2356PrepareActiveForm(data,before){
+ const base=data.__v2234EditBase;
+ const serverTx=Array.isArray(before.transactions)?before.transactions:[];
+ const state={isTrashed:!!before.isTrashed,status:before.status||'',stayStatus:before.stayStatus||'',lifecycleStatus:before.lifecycleStatus||'',checkIn:before.checkIn||'',checkOut:before.checkOut||'',platform:before.platform||'Direct',villaId:V218.villa(before),rent:Number(before.rent||0),securityDeposit:Number(before.securityDeposit??before.deposit??300)};
+ if(state.isTrashed||!v2234Same(base.bookingState,state))throw Error('Detail booking berubah pada sesi lain. Buka semula booking sebelum menyimpan.');
+ const unchanged=v2234Same(data.transactions,base.formTransactions);
+ if(!unchanged&&!v2234Same(base.transactions||[],serverTx))throw Error('Transaksi berubah pada sesi lain. Buka semula booking sebelum mengubah bayaran.');
+ const out=v2234PrepareWrite(data,before);
+ if(unchanged){
+  // No payment edit: preserve exact server rows, including legacy metadata.
+  out.transactions=serverTx;
+ }else{
+  // Preserve unchanged individual rows (including legacy types and metadata).
+  const original=base.transactions||[];
+  const display=base.formTransactions;
+  out.transactions=data.transactions.map(t=>{
+   const i=t.__v2234Origin;
+   const initial=display.find(x=>Number.isInteger(i)&&x.__v2234Origin===i);
+   if(initial&&original[i]&&v2234Same(initial,t))return original[i];
+   const clean={...t};delete clean.__v2234Origin;return clean;
+  });
+  // Rows hidden by the editor's empty-row filter must not be deleted incidentally.
+  original.forEach((t,i)=>{if(!display.some(x=>x.__v2234Origin===i))out.transactions.push(t);});
+ }
+ // Recalculate against the edited price and latest ledger, NOT stale form totals.
+ const m=paymentMathFromBooking({...before,...out,totalRefund:before.totalRefund},out.transactions);
+ Object.assign(out,{grossDue:m.due,totalIncoming:m.incoming,totalRefund:m.refunds,netPaid:m.netPaid,balance:m.balance,paymentStatus:m.status,rentalOtherDue:m.rentalOtherDue,rentalOtherPaid:m.rentalOtherPaid,rentalOtherBalance:m.rentalOtherBalance,securityDepositReceived:m.securityDepositReceived,securityDepositRefunded:m.securityDepositRefunded,securityDepositBalance:m.securityDepositBalance});
+ return out;
+}
 function v2234PrepareWrite(data,before){
  const out={...data},base=out.__v2234EditBase,requestedRefund=Number(out.__v2234RefundAmount||0);delete out.__v2234EditBase;delete out.__v2234RefundAmount;
  if(requestedRefund>0&&v2234Completed(before)){
@@ -10730,6 +10763,10 @@ editBooking=function(i){
  v2234BaseEditBooking(i);
  const rows=[...document.querySelectorAll('#transactionRows .tx-row')];
  rows.forEach((row,n)=>{if(n<(v2234EditBase?.transactions.length||0))row.__v2234Origin=n;});
+ if(v2234EditBase){
+  v2234EditBase.formTransactions=getTransactions().map(t=>({...t}));
+  v2234EditBase.bookingState={isTrashed:!!d.isTrashed,status:d.status||'',stayStatus:d.stayStatus||'',lifecycleStatus:d.lifecycleStatus||'',checkIn:d.checkIn||'',checkOut:d.checkOut||'',platform:d.platform||'Direct',villaId:V218.villa(d),rent:Number(d.rent||0),securityDeposit:Number(d.securityDeposit??d.deposit??300)};
+ }
  if(d&&v2234Completed(d)){
   if($('status')&&![...$('status').options].some(o=>o.value===d.status)){
    const option=document.createElement('option');option.value=d.status||'Completed';option.textContent=d.status||'Completed';$('status').appendChild(option);
@@ -10795,9 +10832,9 @@ findBookingConflict=async function(data,id='',allowMatchingRequestIcal=false){
  return v2234BaseConflict(data,id,allowMatchingRequestIcal);
 };
 const v2234BaseCheckWrite=v218CheckBookingWrite;
-v218CheckBookingWrite=function(ref,before,next){
+v218CheckBookingWrite=function(ref,before,next,verifiedForm=false){
  if(ref.path.split('/')[0]==='bookings'&&next&&v2234Completed(before))return;
- return v2234BaseCheckWrite(ref,before,next);
+ return v2234BaseCheckWrite(ref,before,next,verifiedForm);
 };
 const v2234BaseCountdown=v2233SdCountdown;
 v2233SdCountdown=function(b,today){if(v2234Completed(b))return 'Completed · baki SD belum dipulangkan';return v2234BaseCountdown(b,today);};
