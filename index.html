@@ -8036,7 +8036,7 @@ window.v21716CompleteNoRefund=v21716CompleteNoRefund;
   warnings.push("Booking akan terus masuk COMPLETED.");
   if(!v2180SimpleConfirm(`CHECK-OUT ${d.bookingNo||"Legacy"} • ${d.guestName||d.guest||"Guest"}?`,warnings))return;
   try{
-   const upd={checkOutAt:serverTimestamp(),stayStatus:"Checked-out",status:"Completed",lifecycleStatus:"COMPLETED",updatedAt:serverTimestamp()};
+   const upd={checkOutAt:serverTimestamp(),stayStatus:"Checked-out",status:"Completed",lifecycleStatus:"COMPLETED",cashflowHousekeeping:{status:"pending",version:1},updatedAt:serverTimestamp()};
    if(!d.checkInAt)upd.checkInAt=serverTimestamp();
    await fireUpdateDoc(doc(db,"bookings",d.id),upd);
    await load();
@@ -10999,9 +10999,9 @@ getTransactions=function(){
    host.style.cssText='padding:16px;margin:16px 0;background:#eff8ff;border:1px solid #bfdbfe;border-radius:14px;overflow-wrap:anywhere';
    const doneWasOpen=host.querySelector('[data-cashflow-done-list]')?.open;
    host.innerHTML='<h3>Pendapatan selepas check-out → Cashflow</h3><p>Jika pendapatan sudah direkod dalam Cashflow, tekan Tandakan Done.</p><p>'+data.length+' booking sedia disemak.</p>'+
-    data.map(b=>'<details style="background:white;border-radius:10px;padding:12px;margin:10px 0"><summary>'+esc(b.guest)+' · '+esc(b.bookingNo)+' · '+esc(b.platform)+' · RM '+b.amount.toFixed(2)+'</summary><p>'+esc(b.checkIn)+' hingga '+esc(b.checkOut)+' · '+b.nights+' malam</p><p>Tarikh pendapatan '+esc(b.date)+'</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="blue" data-review-income="'+esc(b.bookingId)+'">Semak & Masukkan ke Cashflow</button><button type="button" class="gray" data-mark-cashflow-done="'+esc(b.bookingId)+'">Tandakan Done</button></div></details>').join('')+
+    data.map(b=>'<details style="background:white;border-radius:10px;padding:12px;margin:10px 0"><summary>'+esc(b.guest)+' · '+esc(b.bookingNo)+' · '+esc(b.platform)+' · RM '+b.amount.toFixed(2)+'<br><small>Check-in '+esc(shortDate(b.checkIn))+' · Check-out '+esc(shortDate(b.checkOut))+'</small></summary><p>'+esc(b.checkIn)+' hingga '+esc(b.checkOut)+' · '+b.nights+' malam</p><p>Tarikh pendapatan '+esc(b.date)+'</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="blue" data-review-income="'+esc(b.bookingId)+'">Semak & Masukkan ke Cashflow</button><button type="button" class="gray" data-mark-cashflow-done="'+esc(b.bookingId)+'">Tandakan Done</button></div></details>').join('')+
     '<details data-cashflow-done-list '+(doneWasOpen?'open':'')+' style="background:white;border-radius:10px;padding:12px;margin:10px 0"><summary>Sudah masuk Cashflow · '+done.length+'</summary>'+
-    (done.length?done.map(b=>'<div style="padding:10px 0;border-bottom:1px solid #e2e8f0"><strong>✓ Done · '+esc(b.guestName||b.guest||'')+' · '+esc(b.bookingNo||b.id)+'</strong>'+(b.cashflowReview.remark?'<p>'+esc(b.cashflowReview.remark)+'</p>':'')+'<button type="button" class="gray" data-mark-cashflow-done="'+esc(b.id)+'">Edit catatan</button></div>').join(''):'<p>Tiada booking ditandakan Done.</p>')+'</details>';
+    (done.length?done.map(b=>'<div style="padding:10px 0;border-bottom:1px solid #e2e8f0"><strong>✓ Done · '+esc(b.guestName||b.guest||'')+' · '+esc(b.bookingNo||b.id)+'</strong><div>Check-in '+esc(shortDate(b.checkIn))+' · Check-out '+esc(shortDate(b.checkOut))+'</div>'+(b.cashflowReview.remark?'<p>'+esc(b.cashflowReview.remark)+'</p>':'')+'<button type="button" class="gray" data-mark-cashflow-done="'+esc(b.id)+'">Edit catatan</button></div>').join(''):'<p>Tiada booking ditandakan Done.</p>')+'</details>';
    host.querySelectorAll('[data-mark-cashflow-done]').forEach(button=>button.onclick=()=>{
     const booking=(bookingCache||[]).find(b=>b.id===button.dataset.markCashflowDone);
     if(booking)openDoneDialog(booking);
@@ -11019,9 +11019,53 @@ getTransactions=function(){
  const baseTab=v214ActivateTab;
  v214ActivateTab=function(name){const result=baseTab(name);if(['cashbook','completed'].includes(name))render();return result;};
  window.v214ActivateTab=v214ActivateTab;
- window.THE5R_INCOME_REVIEW_VERSION='V2.24_CHECKOUT_CASHFLOW_REVIEW';
+ window.THE5R_INCOME_REVIEW_VERSION='V2.25_GUEST_DATES_AUTO_HOUSEKEEPING';
  window.VillaBookingIncome={candidate,render};
  render();
+})();
+
+
+// V2.25: checkout enqueues its housekeeping instruction in the same Firestore write.
+// Only newly queued instructions are retried. Historic bookings are never backfilled.
+(function(){
+ let running=false,message='';
+ function notice(){
+  for(const id of ['v218CashbookPanel','v214CompletedPanel']){
+   const parent=document.getElementById(id);if(!parent)continue;
+   let box=parent.querySelector('[data-housekeeping-sync]');
+   if(!box){box=document.createElement('p');box.dataset.housekeepingSync='true';box.setAttribute('role','status');parent.prepend(box);}
+   box.textContent=message;box.hidden=!message;
+   box.style.cssText='padding:12px;border-radius:10px;background:#fff8e1;color:#59440c;overflow-wrap:anywhere';
+  }
+ }
+ async function flush(){
+  if(running||!auth.currentUser)return;
+  const pending=(bookingCache||[]).filter(b=>b.cashflowHousekeeping?.status==='pending'&&!b.isTrashed).slice(0,3);
+  if(!pending.length)return;
+  running=true;
+  try{
+   for(const b of pending){
+    try{
+     message='Sedang mencipta housekeeping '+(b.bookingNo||b.id)+'…';notice();
+     const token=await auth.currentUser.getIdToken();
+     const response=await fetch('https://afamosa-homestay-cashflow.mredzuanzprop.chatgpt.site/api/checkout-housekeeping',{
+      method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({bookingId:b.id}),signal:AbortSignal.timeout(90000)
+     });
+     const result=await response.json();
+     if(!response.ok||!result.saved)throw Error(result.error||'Housekeeping belum disahkan.');
+     const instruction={status:'done',version:1,expenseId:result.id,confirmedAt:serverTimestamp()};
+     await fireUpdateDoc(doc(db,'bookings',b.id),{cashflowHousekeeping:instruction});
+     const current=(bookingCache||[]).find(x=>x.id===b.id);if(current)current.cashflowHousekeeping={...instruction};
+     message=result.deleted?'Housekeeping booking ini pernah dipadam dalam Cashflow; tidak dicipta semula.':result.existing?'Housekeeping '+(b.bookingNo||b.id)+' sudah ada dalam Cashflow.':'Housekeeping '+(b.bookingNo||b.id)+' dicipta dalam Perbelanjaan · RM150 · '+shortDate(b.checkOut)+(result.synced?' · Sheet disegerakkan.':' · Sync Sheet menunggu.');notice();
+    }catch(error){message='Housekeeping '+(b.bookingNo||b.id)+' masih menunggu. '+(error?.message||'Sambungan terganggu.')+' Sistem cuba semula apabila Admin dibuka.';notice();break;}
+   }
+  }finally{running=false;}
+ }
+ const base=load;
+ load=async function(...args){const result=await base.apply(this,args);notice();void flush();return result;};
+ setInterval(()=>{if(document.visibilityState==='visible')void flush();},60000);
+ window.THE5R_HOUSEKEEPING_VERSION='V2.25';
+ window.VillaHousekeepingSync={flush};
 })();
 
 </script>
