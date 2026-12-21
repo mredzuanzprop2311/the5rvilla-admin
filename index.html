@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>V2.24.5 · THE 5R VILLA ADMIN · HARI PLAN BOOKING</title>
+<title>V2.24.6 · THE 5R VILLA ADMIN · AUTO SYNC DAN SEMAK TARIKH</title>
 <style>
 *{box-sizing:border-box}
 body{font-family:Arial,sans-serif;background:#f4f7fb;margin:0;color:#172033}
@@ -1165,6 +1165,11 @@ h3{font-size:19px;line-height:1.25;font-weight:800}
 #v241PlanPanel tbody tr:nth-child(even){background:#f8f7f4}
 #v241PlanPanel .v239-platform-mark{margin:4px 0 0;font-size:12px;padding:4px 7px}
 #v241PlanCopyFallback[hidden]{display:none!important}
+#v241PlanPanel .v246-date-review{display:flex;align-items:center;gap:6px;margin:5px 0;white-space:normal;font-size:12px;color:#166534;font-weight:800}
+#v241PlanPanel .v246-date-review input{width:22px;height:22px;flex:none;accent-color:#15803d}
+#v241PlanPanel .v246-date-review input:disabled{opacity:.5}
+#v241PlanPanel .v246-date-review.manual{color:#92400e}
+
 #v241PlanPanel .v245-day{display:block;color:#64748b;font-size:12px;font-weight:700;line-height:1.4;margin-top:3px}
 #v241PlanPanel .v245-day.weekend{color:#9a3412}
 #v241PlanPanel .v245-date{font-weight:800}
@@ -1251,7 +1256,7 @@ h3{font-size:19px;line-height:1.25;font-weight:800}
   <textarea id="v241PlanCopyFallback" hidden readonly aria-label="Senarai untuk disalin"></textarea>
   <div class="v241-plan-table" id="v241PlanTable" tabindex="0" aria-label="Senarai tempahan; leret untuk lajur lain"></div>
   <div id="v244CalendarUnmatched"></div>
-  <p class="v241-plan-note">Leret jadual ke kanan untuk lajur lain. Malam dan amaun menunjukkan keseluruhan tempahan, bukan bahagian bulan sahaja. Amaun = sewa Direct atau net payout dijangka bagi platform (tidak termasuk SD). Actual Airbnb diisi sendiri daripada penyata Airbnb (bukan jumlah yang disahkan masuk bank). Tick Tally hanya apabila sama dengan net payout Admin. Tarikh payout bukan bukti duit diterima. Booking dibatalkan diasingkan. Delete memindahkan booking ke Trash (boleh Restore). Blok iCal tanpa padanan tarikh Admin dipaparkan berasingan. Tarikh tally hanya padanan blok kalendar, bukan bukti nama, status tempahan atau amaun sebenar.</p>
+  <p class="v241-plan-note">Leret jadual ke kanan untuk lajur lain. Malam dan amaun menunjukkan keseluruhan tempahan, bukan bahagian bulan sahaja. Amaun = sewa Direct atau net payout dijangka bagi platform (tidak termasuk SD). Actual Airbnb diisi sendiri daripada penyata Airbnb (bukan jumlah yang disahkan masuk bank). Tick Tally hanya apabila sama dengan net payout Admin. Tarikh payout bukan bukti duit diterima. Booking dibatalkan diasingkan. Delete memindahkan booking ke Trash (boleh Restore). Blok iCal tanpa padanan tarikh Admin dipaparkan berasingan. Tarikh tally hanya padanan blok kalendar, bukan bukti nama, status tempahan atau amaun sebenar. Tick Semak manual bagi booking yang tiada padanan atau berbeza. Status kalendar tetap dipaparkan. Semakan amaun kekal berasingan.</p>
  </div>
 </section>
 <div id="v214CurrentPanel" class="v214-panel hidden"></div>
@@ -11160,13 +11165,13 @@ getTransactions=function(){
 // V2.24.2 — family booking plan with separate Airbnb reconciliation.
 (function(){
  const panelId='v241PlanPanel';
- let calendar={state:'pending',events:[],at:''},calendarRun=null,calendarOwner='';
+ let calendar={state:'pending',events:[],at:''},calendarRun=null,calendarOwner='',calendarLastStarted=0;
  function dateMatch(d,feed=calendar,today=V218.today()){
   if(d.cancelled||d.platform!=='Airbnb'||d.villa!=='VILLA_1')return {label:'',tone:'neutral'};
   if(feed.state!=='ready')return {label:'Tarikh belum disahkan',tone:'neutral'};
   if(d.co<today)return {label:'Tarikh lampau — iCal mungkin tiada sejarah',tone:'neutral'};
   const matches=feed.events.filter(e=>e.checkIn===d.ci&&e.checkOut===d.co);
-  if(matches.length)return {label:'✓ Tarikh tally iCal',tone:'ok'};
+  if(matches.length)return {label:'✓ Tarikh tally iCal',tone:'ok',matchKey:matches.map(e=>String(e.id||e.checkIn+'|'+e.checkOut)).sort().join('|')};
   if(feed.events.some(e=>e.checkIn<d.co&&e.checkOut>d.ci))return {label:'⚠ Tarikh berbeza',tone:'warn'};
   return {label:'⚠ Tiada padanan tarikh iCal',tone:'warn'};
  }
@@ -11179,7 +11184,7 @@ getTransactions=function(){
  async function checkCalendar(){
   if(!auth.currentUser)return;
   if(calendarRun)return calendarRun;
-  const uid=auth.currentUser.uid;calendarOwner=uid;
+  const uid=auth.currentUser.uid;calendarOwner=uid;calendarLastStarted=Date.now();
   calendar={state:'loading',events:[],at:''};render();
   calendarRun=(async()=>{
    try{
@@ -11192,14 +11197,45 @@ getTransactions=function(){
     if(!events.length||blocks.some(b=>!v2172ParseIcal('BEGIN:VCALENDAR\nBEGIN:VEVENT'+b,source.platform).length))throw Error('Feed kosong atau tarikh tidak sah; semakan tidak boleh dipercayai.');
     if(auth.currentUser?.uid===uid)calendar={state:'ready',events,at:new Date().toLocaleString('ms-MY',{timeZone:'Asia/Kuala_Lumpur'})};
    }catch(e){if(auth.currentUser?.uid===uid)calendar={state:'error',events:[],at:'',error:e?.message||String(e)};}
-   finally{calendarRun=null;render();}
+   finally{calendarRun=null;render();if(auth.currentUser&&auth.currentUser.uid!==uid)void checkCalendar();}
   })();
   return calendarRun;
  }
- function dateMark(d){
-  const m=dateMatch(d,calendarOwner===auth.currentUser?.uid?calendar:{state:'pending',events:[]});
-  return m.label?'<span class="v244-date-mark '+m.tone+'">'+esc(m.label)+'</span>':'';
+ function currentMatch(d){return dateMatch(d,calendarOwner===auth.currentUser?.uid?calendar:{state:'pending',events:[]});}
+ function reviewState(d,m){
+  const r=d.dateReview||{};
+  if(r.checked!==true||r.ci!==d.ci||r.co!==d.co||r.platform!==d.platform||r.villa!==d.villa)return false;
+  return r.mode==='manual'||(r.mode==='ical'&&m.tone==='ok'&&r.matchKey===m.matchKey);
  }
+ function dateMark(d){
+  const m=currentMatch(d);
+  if(d.cancelled)return '';
+  const base=m.label?'<span class="v244-date-mark '+m.tone+'">'+esc(m.label)+'</span>':'';
+  const checked=reviewState(d,m),disabled=!auth.currentUser||v241PlanLoadState!=='ready'||busy.has(d.id)||!d.id,manual=m.tone!=='ok'||(checked&&d.dateReview?.mode==='manual');
+  const label=checked?(manual?'Disemak Manual':'Sudah disemak'):manual?'Semak Manual':'Tick selepas semak';
+  return base+'<label class="v246-date-review'+(manual?' manual':'')+'"><input type="checkbox" data-v246-review="'+esc(d.id||'')+'" '+(checked?'checked ':'')+(disabled?'disabled ':'')+' aria-label="Semak tarikh '+esc(d.guest)+'"> '+label+'</label>';
+ }
+ async function persistDateReview(d,checked){
+  if(!auth.currentUser||v241PlanLoadState!=='ready'||!d.id||busy.has(d.id))return;
+  const match=currentMatch(d);if(d.cancelled)return;
+  const mode=match.tone==='ok'?'ical':'manual';
+  const uid=auth.currentUser.uid,review=d.dateReview||{},revision=Number.isSafeInteger(review.revision)?review.revision:0;
+  busy.add(d.id);render();
+  try{
+   const ref=doc(db,'bookings',d.id);
+   const value=await runTransaction(db,async tx=>{
+    const snap=await tx.get(ref);if(!snap.exists())throw Error('Booking tidak dijumpai.');
+    const b=snap.data(),now=b.planAirbnbDateReview||{},r=Number.isSafeInteger(now.revision)?now.revision:0;
+    if(auth.currentUser?.uid!==uid||b.isTrashed||v21715IsCancelled(b)||platformName(b.platform)!==d.platform||String(b.villaId||'VILLA_1')!==d.villa||iso(b.checkIn)!==d.ci||iso(b.checkOut)!==d.co||r!==revision)throw Error('Booking berubah. Refresh dahulu.');
+    const latest=currentMatch(d);if(mode==='ical'&&(latest.tone!=='ok'||latest.matchKey!==match.matchKey))throw Error('Kalendar berubah. Semak semula.');
+    const saved={checked,ci:d.ci,co:d.co,platform:d.platform,villa:d.villa,mode,matchKey:mode==='ical'?match.matchKey:'',revision:r+1,reviewedBy:uid};
+    tx.update(ref,{planAirbnbDateReview:{...saved,reviewedAt:serverTimestamp()}});return saved;
+   });
+   const item=bookingCache.find(b=>b.id===d.id);if(item&&auth.currentUser?.uid===uid)item.planAirbnbDateReview=value;
+   busy.delete(d.id);render();$('v241PlanState').textContent=checked?'Semakan tarikh disimpan.':'Tanda semakan dibuka semula.';
+  }catch(e){busy.delete(d.id);render();$('v241PlanState').textContent='Semakan tarikh gagal disimpan: '+(e?.message||e);alert('Gagal simpan semakan tarikh. '+(e?.message||e));}
+ }
+
  function renderCalendar(){
   const ready=!!auth.currentUser&&calendarOwner===auth.currentUser.uid&&calendar.state==='ready';
   const status=$('v244CalendarStatus');
@@ -11244,7 +11280,7 @@ getTransactions=function(){
  }
  function rows(bookings,today,month='all',villa='all',cancelledOnly=false){
   return (bookings||[]).filter(d=>d&&!d.isTrashed&&cancelledOnly===(['cancelled','canceled','rejected','no show','no-show','no_show'].includes(String(d.status||'').trim().toLowerCase())||['cancelled','canceled','rejected','no show','no-show','no_show'].includes(String(d.stayStatus||'').trim().toLowerCase())))
-   .map(d=>({id:d.id,ci:iso(d.checkIn),co:iso(d.checkOut),guest:String(d.guestName||d.guest||'Nama belum diisi'),platform:platformName(d.platform),villa:String(d.villaId||'VILLA_1'),amount:amount(d),payout:String(d.platform||'').trim().toLowerCase()==='direct'?'':iso(d.platformPayoutDate),...reconciliation(d),cancelled:cancelledOnly}))
+   .map(d=>({id:d.id,ci:iso(d.checkIn),co:iso(d.checkOut),guest:String(d.guestName||d.guest||'Nama belum diisi'),platform:platformName(d.platform),villa:String(d.villaId||'VILLA_1'),amount:amount(d),payout:String(d.platform||'').trim().toLowerCase()==='direct'?'':iso(d.platformPayoutDate),...reconciliation(d),dateReview:d.planAirbnbDateReview||null,cancelled:cancelledOnly}))
     .filter(d=>(cancelledOnly||d.ci&&d.co&&d.co>d.ci)&&(villa==='all'||d.villa===villa)&&(month==='all'?(cancelledOnly||d.co>=today):month==='history'?true:(d.ci&&d.co&&d.ci<month+'-32'&&d.co>=month+'-01')))
    .map(d=>({...d,nights:d.ci&&d.co&&d.co>d.ci?Math.round((Date.parse(d.co)-Date.parse(d.ci))/86400000):0}))
    .sort((a,b)=>a.ci.localeCompare(b.ci)||a.co.localeCompare(b.co)||a.guest.localeCompare(b.guest));
@@ -11320,6 +11356,8 @@ getTransactions=function(){
   void persist(d,actual,d.checked&&d.actual===actual);
  });
  $('v241PlanTable').addEventListener('change',e=>{
+  const dateBox=e.target.closest('[data-v246-review]');
+  if(dateBox){if(dateBox.disabled)return;const d=selected().find(x=>x.id===dateBox.dataset.v246Review);if(d)void persistDateReview(d,dateBox.checked);return;}
   const box=e.target.closest('[data-v242-check]');if(!box||box.disabled)return;
   const d=selected().find(x=>x.id===box.dataset.v242Check);if(!d||d.platform!=='Airbnb')return;
   void persist(d,d.actual,box.checked);
@@ -11344,7 +11382,7 @@ getTransactions=function(){
   renderCalendar();
  }
  const baseTab=v214ActivateTab;
- v214ActivateTab=function(name){const result=baseTab(name);if(name==='plan'){$(panelId).classList.remove('hidden');if(calendarOwner!==auth.currentUser?.uid)calendar={state:'pending',events:[],at:''};render();if(!calendarRun)void checkCalendar();}return result;};
+ v214ActivateTab=function(name){const result=baseTab(name);if(name==='plan'){$(panelId).classList.remove('hidden');if(calendarOwner!==auth.currentUser?.uid)calendar={state:'pending',events:[],at:''};render();if(!calendarRun&&(calendar.state!=='ready'||Date.now()-calendarLastStarted>15000))void checkCalendar();}return result;};
  window.v214ActivateTab=v214ActivateTab;
  const baseDashboard=updateDashboard;
  updateDashboard=function(...args){const result=baseDashboard.apply(this,args);render();return result;};
@@ -11355,6 +11393,12 @@ getTransactions=function(){
  $('v243PlanCancelled').onchange=()=>{$('v241PlanMonth').value='all';render();};
  $('v241PlanRefresh').onclick=()=>load();
  $('v244CalendarRefresh').onclick=()=>checkCalendar();
+ // Fresh read on login / full reload, and whenever the user returns to the visible app.
+ onAuthStateChanged(auth,user=>{
+  if(!user){calendar={state:'pending',events:[],at:''};calendarOwner='';calendarLastStarted=0;return;}
+  void checkCalendar();
+ });
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&auth.currentUser&&Date.now()-calendarLastStarted>15000)void checkCalendar();});
  $('v241PlanWA').onclick=()=>{
   if(!shareAllowed())return;
   const msg=shareText(selected(),$('v241PlanMoney').checked,scope()),url='https://wa.me/?text='+encodeURIComponent(msg);
@@ -11373,7 +11417,7 @@ getTransactions=function(){
   a.href=url;a.download='THE5RVILLA_PLAN_BOOKING_'+V218.today()+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);
  };
  window.v241RenderPlan=render;
- window.VillaBookingPlan={rows,monthChoices,shareText,csv,reconciliation,parseActual,reconcileLabel,dateMatch,unmatched,weekday,dateCell};
+ window.VillaBookingPlan={rows,monthChoices,shareText,csv,reconciliation,parseActual,reconcileLabel,dateMatch,unmatched,weekday,dateCell,reviewState};
 })();
 
 </script>
