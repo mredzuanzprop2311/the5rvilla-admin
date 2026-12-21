@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>V2.23.8 · THE 5R VILLA ADMIN · DIRECT MARK</title>
+<title>V2.23.9 · THE 5R VILLA ADMIN · PLATFORM MARK</title>
 <style>
 *{box-sizing:border-box}
 body{font-family:Arial,sans-serif;background:#f4f7fb;margin:0;color:#172033}
@@ -8305,8 +8305,14 @@ window.THE5R_ADMIN_VERSION="V2.18.8_RESERVE_SAVE_FIX";
   .v2189-wa-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
   .v2189-wa-who{font-size:16px;font-weight:950;color:#172033;line-height:1.3}
   .v2189-wa-meta{font-size:12px;font-weight:750;color:#64748b;margin-top:4px}
-  .v2189-wa-meta .v238-direct-mark{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border:1px solid #B68C24;border-radius:7px;background:#F7E7A9;color:#3E2A00;font-size:12px;line-height:1.25;font-weight:950;letter-spacing:.04em;vertical-align:middle;white-space:nowrap;margin-right:3px}
-  .v2189-wa-meta .v238-direct-mark::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#8A650C;flex:none}
+  .v2189-wa-meta .v239-platform-mark{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid var(--mark-border);border-radius:8px;background:var(--mark-bg);color:var(--mark-ink);font-size:14px;line-height:1.25;font-weight:950;letter-spacing:.035em;vertical-align:middle;max-width:100%;overflow-wrap:anywhere;margin:0 4px 4px 0}
+  .v2189-wa-meta .v239-platform-mark::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--mark-dot);flex:none}
+  .v239-platform-mark.direct{--mark-bg:#F7E7A9;--mark-ink:#3E2A00;--mark-border:#B68C24;--mark-dot:#8A650C}
+  .v239-platform-mark.airbnb{--mark-bg:#FCE1E6;--mark-ink:#881337;--mark-border:#E88199;--mark-dot:#BE123C}
+  .v239-platform-mark.booking{--mark-bg:#DCEBFF;--mark-ink:#123B78;--mark-border:#86A9DF;--mark-dot:#174EA6}
+  .v239-platform-mark.agoda{--mark-bg:#EDE3FF;--mark-ink:#54239A;--mark-border:#B7A0E8;--mark-dot:#6D28D9}
+  .v239-platform-mark.trip{--mark-bg:#D6F4EC;--mark-ink:#07594A;--mark-border:#72BFAE;--mark-dot:#087F69}
+  .v239-platform-mark.other{--mark-bg:#E8EDF3;--mark-ink:#334155;--mark-border:#A7B4C6;--mark-dot:#52647B}
   .v2189-wa-state{font-size:11px;font-weight:950;padding:4px 8px;border-radius:999px;white-space:nowrap;background:#fee2e2;color:#991b1b}
   .v2189-wa-card.checkout .v2189-wa-state{background:#ffedd5;color:#9a3412}
   .v2189-wa-actions{margin-top:11px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -8336,9 +8342,10 @@ function v2189Active(d){
 }
 function v2189BookingMeta(d){
  const platform=String(d?.platform||"").trim();
- const code=esc(d.bookingNo||"Legacy");
- if(platform.toLowerCase()==="direct")return `<span class="v238-direct-mark">DIRECT</span> • ${code}`;
- return `${esc(platform||"Platform belum ditetapkan")} • ${code}`;
+ const key=platform.toLowerCase().replace(/\s+/g,"");
+ const labels={"direct":["direct","DIRECT"],"airbnb":["airbnb","AIRBNB"],"booking.com":["booking","BOOKING.COM"],"booking":["booking","BOOKING.COM"],"agoda":["agoda","AGODA"],"trip.com":["trip","TRIP.COM"],"trip":["trip","TRIP.COM"],"others":["other","LAIN-LAIN"]};
+ const item=Object.prototype.hasOwnProperty.call(labels,key)?labels[key]:["other",platform?platform.toUpperCase():"PLATFORM BELUM DITETAPKAN"];
+ return `<span class="v239-platform-mark ${item[0]}">${esc(item[1])}</span> • ${esc(d?.bookingNo||"Legacy")}`;
 }
 function v2189CheckinDays(d){
  const ci=String(d?.checkIn||"").slice(0,10);
