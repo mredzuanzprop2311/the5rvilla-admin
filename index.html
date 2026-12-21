@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>V2.24.7 · THE 5R VILLA ADMIN · WHATSAPP PLAN BOOKING</title>
+<title>V2.24.8 · THE 5R VILLA ADMIN · PLAN BOOKING COMPACT</title>
 <style>
 *{box-sizing:border-box}
 body{font-family:Arial,sans-serif;background:#f4f7fb;margin:0;color:#172033}
@@ -1159,18 +1159,18 @@ h3{font-size:19px;line-height:1.25;font-weight:800}
 #v241PlanPanel .v241-plan-table{overflow-x:auto;width:100%;border:1px solid #e0e1e4;border-radius:10px}
 #v241PlanPanel table{border-collapse:collapse;width:100%;min-width:480px;font-size:13px}
 #v241PlanPanel th{background:#232325;color:#f5f1e8;font-weight:800;text-align:left;white-space:nowrap}
-#v241PlanPanel td,#v241PlanPanel th{padding:10px 9px;border-bottom:1px solid #e5e7eb;vertical-align:top}
+#v241PlanPanel td,#v241PlanPanel th{padding:7px 6px;border-bottom:1px solid #e5e7eb;vertical-align:top}
 #v241PlanPanel td{white-space:nowrap;font-variant-numeric:tabular-nums}
 #v241PlanPanel td:nth-child(3){min-width:145px;max-width:220px;white-space:normal;overflow-wrap:anywhere}
 #v241PlanPanel tbody tr:nth-child(even){background:#f8f7f4}
 #v241PlanPanel .v239-platform-mark{margin:4px 0 0;font-size:12px;padding:4px 7px}
 #v241PlanCopyFallback[hidden]{display:none!important}
-#v241PlanPanel .v247-whatsapp{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;min-height:34px;margin-top:6px;padding:4px 7px;border-radius:8px;background:#087f49;color:#fff;font-size:11px;font-weight:800;line-height:1.2;border:1px solid #087f49}
+#v241PlanPanel .v247-whatsapp{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;min-height:27px;margin-top:4px;padding:2px 5px;border-radius:6px;background:#087f49;color:#fff;font-size:10px;font-weight:800;line-height:1.2;border:1px solid #087f49}
 #v241PlanPanel .v247-whatsapp:hover{background:#066238}
 #v241PlanPanel .v247-whatsapp-none{display:block;color:#64748b;font-size:10px;line-height:1.2;margin-top:6px;white-space:normal}
 
-#v241PlanPanel .v246-date-review{display:flex;align-items:center;gap:6px;margin:5px 0;white-space:normal;font-size:12px;color:#166534;font-weight:800}
-#v241PlanPanel .v246-date-review input{width:22px;height:22px;flex:none;accent-color:#15803d}
+#v241PlanPanel .v246-date-review{display:inline-flex;align-items:center;gap:3px;margin:0;min-height:26px;padding:0 2px;white-space:nowrap;font-size:10px!important;line-height:1.15;color:#166534;font-weight:800;cursor:pointer}
+#v241PlanPanel .v246-date-review input{width:16px;height:16px;min-height:0;padding:0;margin:0;flex:none;accent-color:#15803d}
 #v241PlanPanel .v246-date-review input:disabled{opacity:.5}
 #v241PlanPanel .v246-date-review.manual{color:#92400e}
 
@@ -1178,14 +1178,19 @@ h3{font-size:19px;line-height:1.25;font-weight:800}
 #v241PlanPanel .v245-day.weekend{color:#9a3412}
 #v241PlanPanel .v245-date{font-weight:800}
 #v241PlanPanel .v241-plan-calendar{background:#f5f1e8;border:1px solid #d4af37;border-radius:10px;padding:10px;margin:12px 0 6px;font-size:13px}
-#v241PlanPanel .v244-date-mark{display:block;font-size:12px;font-weight:800;margin:5px 0;white-space:normal}
-#v241PlanPanel .v244-date-mark.ok{color:#166534;background:#ecfdf3;padding:4px 6px;border-radius:6px}
+#v241PlanPanel .v244-date-mark{display:block;font-size:10px;font-weight:800;margin:3px 0 0;line-height:1.2;white-space:normal}
+#v241PlanPanel .v244-date-mark.ok{color:#166534;background:#ecfdf3;padding:3px 4px;border-radius:5px}
 #v241PlanPanel .v244-date-mark.warn{color:#9a3412}
 #v241PlanPanel .v244-date-mark.neutral{color:#64748b}
 #v244CalendarUnmatched:not(:empty){margin-top:12px;padding:12px;border:1px solid #e8c77d;border-radius:10px;background:#fff9ea;font-size:13px}
 #v244CalendarUnmatched li{margin:6px 0}
-#v241PlanPanel .v243-delete{display:inline-flex;justify-content:center;align-items:center;min-height:38px;width:auto;margin:5px 0 0;padding:6px 12px;background:#fff1f2;color:#b91c1c;border:1px solid #fecaca;border-radius:8px;font-size:12px;font-weight:800}
+#v241PlanPanel .v243-delete{display:inline-flex;justify-content:center;align-items:center;min-height:26px;width:auto;margin:0;padding:2px 5px;background:#fff1f2;color:#b91c1c;border:1px solid #fecaca;border-radius:5px;font-size:10px;font-weight:800}
 #v241PlanPanel .v243-delete:disabled{opacity:.5;cursor:not-allowed}
+#v241PlanPanel .v248-checkout-actions{display:flex;align-items:center;flex-wrap:wrap;gap:2px 4px;margin-top:3px;max-width:116px}
+#v241PlanPanel .v248-guest-name{display:block;line-height:1.25}
+#v241PlanPanel .v245-day{margin-top:2px}
+#v241PlanPanel .v239-platform-mark{margin:3px 0 0;padding:2px 5px}
+
 #v241PlanPanel .v243-cancelled{display:block;color:#b91c1c;font-size:12px;font-weight:800}
 #v241PlanPanel .v242-actual{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 #v241PlanPanel .v242-actual button{background:#f6f1df;color:#493a11;border:1px solid #d4af37;padding:7px 10px;width:auto;min-height:38px;margin:0;font-size:12px}
@@ -1194,7 +1199,7 @@ h3{font-size:19px;line-height:1.25;font-weight:800}
 #v241PlanPanel .v242-good{color:#166534;font-weight:800}
 #v241PlanPanel .v242-bad{color:#b42318;font-weight:800}
 #v241PlanPanel .v242-muted{color:#64748b}
-@media(max-width:480px){#v241PlanPanel .v241-plan-card{padding:11px}#v241PlanPanel table{font-size:12px}#v241PlanPanel td,#v241PlanPanel th{padding:8px 6px}#v241PlanPanel td:nth-child(3){min-width:125px;max-width:170px}}
+@media(max-width:480px){#v241PlanPanel .v241-plan-card{padding:11px}#v241PlanPanel table{font-size:12px}#v241PlanPanel td,#v241PlanPanel th{padding:6px 5px}#v241PlanPanel td:nth-child(3){min-width:125px;max-width:170px}}
 </style>
 </head>
 <body>
@@ -11214,10 +11219,18 @@ getTransactions=function(){
  function dateMark(d){
   const m=currentMatch(d);
   if(d.cancelled)return '';
-  const base=m.label?'<span class="v244-date-mark '+m.tone+'">'+esc(m.label)+'</span>':'';
-  const checked=reviewState(d,m),disabled=!auth.currentUser||v241PlanLoadState!=='ready'||busy.has(d.id)||!d.id,manual=m.tone!=='ok'||(checked&&d.dateReview?.mode==='manual');
-  const label=checked?(manual?'Disemak Manual':'Sudah disemak'):manual?'Semak Manual':'Tick selepas semak';
-  return base+'<label class="v246-date-review'+(manual?' manual':'')+'"><input type="checkbox" data-v246-review="'+esc(d.id||'')+'" '+(checked?'checked ':'')+(disabled?'disabled ':'')+' aria-label="Semak tarikh '+esc(d.guest)+'"> '+label+'</label>';
+  const compact=m.tone==='ok'?'✓ Tally iCal':m.label;
+  return m.label?'<span class="v244-date-mark '+m.tone+'" title="'+esc(m.label)+'">'+esc(compact)+'</span>':'';
+ }
+ function dateReviewControl(d){
+  if(d.cancelled)return '';
+  const m=currentMatch(d),checked=reviewState(d,m),disabled=!auth.currentUser||v241PlanLoadState!=='ready'||busy.has(d.id)||!d.id,manual=m.tone!=='ok'||(checked&&d.dateReview?.mode==='manual');
+  const full=checked?(manual?'Disemak Manual':'Sudah disemak'):manual?'Semak Manual':'Tick selepas semak';
+  const short=checked?(manual?'Manual':'Disemak'):'Semak';
+  return '<label class="v246-date-review'+(manual?' manual':'')+'" title="'+esc(full)+'"><input type="checkbox" data-v246-review="'+esc(d.id||'')+'" '+(checked?'checked ':'')+(disabled?'disabled ':'')+' aria-label="'+esc(full+' — '+d.guest)+'"> '+short+'</label>';
+ }
+ function checkoutActions(d,ready){
+  return '<div class="v248-checkout-actions">'+dateReviewControl(d)+'<button type="button" class="v243-delete" data-v243-delete="'+esc(d.id||'')+'" '+(!ready||busy.size||!d.id?'disabled':'')+'>Delete</button></div>';
  }
  async function persistDateReview(d,checked){
   if(!auth.currentUser||v241PlanLoadState!=='ready'||!d.id||busy.has(d.id))return;
@@ -11394,7 +11407,7 @@ getTransactions=function(){
   if(cancelledOnly)$('v241PlanSummary').textContent=items.length+' booking dibatalkan • Tidak termasuk dalam perancangan aktif';
   const airbnb=items.filter(d=>d.platform==='Airbnb');
   if(!cancelledOnly&&showMoney&&airbnb.length)$('v241PlanSummary').textContent+=' • Airbnb tally '+airbnb.filter(d=>d.checked).length+'/'+airbnb.length;
-  $('v241PlanTable').innerHTML='<table><thead><tr><th>Check-in</th><th>Check-out</th><th>Guest / Platform</th><th>Malam</th><th>Villa</th>'+(showMoney?'<th>Amaun Admin (RM)</th><th>Actual Airbnb (RM)</th><th>Beza (RM)</th><th>Tally</th><th>Jangka payout</th>':'')+'</tr></thead><tbody>'+items.map(d=>'<tr><td>'+dateCell(d.ci)+guestWaLink(d,ready)+'</td><td>'+dateCell(d.co)+'</td><td><strong>'+esc(d.guest)+'</strong><div>'+v240PlatformMark(d.platform)+'</div>'+dateMark(d)+(d.cancelled?'<span class="v243-cancelled">DIBATALKAN</span>':'')+'<button type="button" class="v243-delete" data-v243-delete="'+esc(d.id||'')+'" '+(!ready||busy.size||!d.id?'disabled':'')+'>Delete</button></td><td>'+d.nights+'</td><td>'+esc(villaName(d.villa))+'</td>'+(showMoney?'<td>'+esc(d.amount===null?'Belum diisi':(d.amount/100).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2}))+'</td>'+reconCells(d,ready)+'<td>'+fmt(d.payout)+'</td>':'')+'</tr>').join('')+(items.length?'':'<tr><td colspan="'+(showMoney?10:5)+'">'+(ready?'Tiada tempahan dalam pilihan ini.':'Menunggu rekod...')+'</td></tr>')+'</tbody></table>';
+  $('v241PlanTable').innerHTML='<table><thead><tr><th>Check-in</th><th>Check-out</th><th>Guest / Platform</th><th>Malam</th><th>Villa</th>'+(showMoney?'<th>Amaun Admin (RM)</th><th>Actual Airbnb (RM)</th><th>Beza (RM)</th><th>Tally</th><th>Jangka payout</th>':'')+'</tr></thead><tbody>'+items.map(d=>'<tr><td>'+dateCell(d.ci)+guestWaLink(d,ready)+'</td><td>'+dateCell(d.co)+checkoutActions(d,ready)+'</td><td><strong class="v248-guest-name">'+esc(d.guest)+'</strong><div>'+v240PlatformMark(d.platform)+'</div>'+dateMark(d)+(d.cancelled?'<span class="v243-cancelled">DIBATALKAN</span>':'')+'</td><td>'+d.nights+'</td><td>'+esc(villaName(d.villa))+'</td>'+(showMoney?'<td>'+esc(d.amount===null?'Belum diisi':(d.amount/100).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2}))+'</td>'+reconCells(d,ready)+'<td>'+fmt(d.payout)+'</td>':'')+'</tr>').join('')+(items.length?'':'<tr><td colspan="'+(showMoney?10:5)+'">'+(ready?'Tiada tempahan dalam pilihan ini.':'Menunggu rekod...')+'</td></tr>')+'</tbody></table>';
   ['v241PlanWA','v241PlanCopy','v241PlanCSV'].forEach(id=>$(id).disabled=!ready||!items.length||busy.size>0||cancelledOnly);
   renderCalendar();
  }
@@ -11434,7 +11447,7 @@ getTransactions=function(){
   a.href=url;a.download='THE5RVILLA_PLAN_BOOKING_'+V218.today()+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);
  };
  window.v241RenderPlan=render;
- window.VillaBookingPlan={rows,monthChoices,shareText,csv,reconciliation,parseActual,reconcileLabel,dateMatch,unmatched,weekday,dateCell,reviewState,guestWaPhone,guestWaLink};
+ window.VillaBookingPlan={rows,monthChoices,shareText,csv,reconciliation,parseActual,reconcileLabel,dateMatch,unmatched,weekday,dateCell,reviewState,guestWaPhone,guestWaLink,dateMark,dateReviewControl,checkoutActions};
 })();
 
 </script>
