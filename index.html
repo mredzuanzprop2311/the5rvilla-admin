@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>V2.24.4 · THE 5R VILLA ADMIN · KALENDAR TALLY</title>
+<title>V2.24.5 · THE 5R VILLA ADMIN · HARI PLAN BOOKING</title>
 <style>
 *{box-sizing:border-box}
 body{font-family:Arial,sans-serif;background:#f4f7fb;margin:0;color:#172033}
@@ -1165,6 +1165,9 @@ h3{font-size:19px;line-height:1.25;font-weight:800}
 #v241PlanPanel tbody tr:nth-child(even){background:#f8f7f4}
 #v241PlanPanel .v239-platform-mark{margin:4px 0 0;font-size:12px;padding:4px 7px}
 #v241PlanCopyFallback[hidden]{display:none!important}
+#v241PlanPanel .v245-day{display:block;color:#64748b;font-size:12px;font-weight:700;line-height:1.4;margin-top:3px}
+#v241PlanPanel .v245-day.weekend{color:#9a3412}
+#v241PlanPanel .v245-date{font-weight:800}
 #v241PlanPanel .v241-plan-calendar{background:#f5f1e8;border:1px solid #d4af37;border-radius:10px;padding:10px;margin:12px 0 6px;font-size:13px}
 #v241PlanPanel .v244-date-mark{display:block;font-size:12px;font-weight:800;margin:5px 0;white-space:normal}
 #v241PlanPanel .v244-date-mark.ok{color:#166534;background:#ecfdf3;padding:4px 6px;border-radius:6px}
@@ -11204,12 +11207,17 @@ getTransactions=function(){
   $('v244CalendarRefresh').disabled=!auth.currentUser||calendar.state==='loading';
   const admin=rows(bookingCache,V218.today(),'history','all',false);
   const blocks=ready&&v241PlanLoadState==='ready'?unmatched(calendar.events,admin,V218.today()):[];
-  $('v244CalendarUnmatched').innerHTML=blocks.length?'<strong>Blok Airbnb tanpa padanan tarikh Admin ('+blocks.length+')</strong><div>Semak secara manual; boleh jadi blok manual, bukan semestinya booking.</div><ul>'+blocks.map(e=>'<li>'+fmt(e.checkIn)+' → '+fmt(e.checkOut)+'</li>').join('')+'</ul>':'';
+  $('v244CalendarUnmatched').innerHTML=blocks.length?'<strong>Blok Airbnb tanpa padanan tarikh Admin ('+blocks.length+')</strong><div>Semak secara manual; boleh jadi blok manual, bukan semestinya booking.</div><ul>'+blocks.map(e=>'<li>'+dateText(e.checkIn)+' → '+dateText(e.checkOut)+'</li>').join('')+'</ul>':'';
  }
 
  const months=['Jan','Feb','Mac','Apr','Mei','Jun','Jul','Ogos','Sep','Okt','Nov','Dis'];
  const iso=v=>{const s=String(v||'').slice(0,10);return V218.iso(s)?s:'';};
  const fmt=s=>s?s.split('-').reverse().join('/'): '—';
+ const daysBM=['Ahad','Isnin','Selasa','Rabu','Khamis','Jumaat','Sabtu'];
+ function weekday(s){if(!iso(s))return '';return daysBM[new Date(s+'T00:00:00Z').getUTCDay()]||'';}
+ function dateCell(s){const day=weekday(s);return '<span class="v245-date">'+fmt(s)+'</span>'+(day?'<small class="v245-day'+(['Sabtu','Ahad'].includes(day)?' weekend':'')+'">'+day+'</small>':'');}
+ function dateText(s){const day=weekday(s);return fmt(s)+(day?' ('+day+')':'');}
+
  const rm=sen=>sen===null?'Belum diisi':'RM '+(sen/100).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2});
  const labelMonth=k=>months[Number(k.slice(5))-1]+' '+k.slice(0,4);
  const platformNames={direct:'Direct',airbnb:'Airbnb',booking:'Booking.com','booking.com':'Booking.com',agoda:'Agoda',trip:'Trip.com','trip.com':'Trip.com'};
@@ -11255,12 +11263,12 @@ getTransactions=function(){
  }
  function shareText(items,showMoney,scope){
   const clean=s=>String(s).replace(/[\r\n\t]+/g,' ');
-  return ['THE 5R VILLA — PLAN BOOKING',scope,items.length+' tempahan • '+items.reduce((s,d)=>s+d.nights,0)+' malam','',...items.map((d,i)=> (i+1)+'. '+fmt(d.ci)+' → '+fmt(d.co)+' ('+d.nights+' malam)\n'+clean(d.guest)+' • '+clean(d.platform)+' • '+clean(villaName(d.villa))+(showMoney?'\n'+rm(d.amount)+(d.payout?' • Jangka payout '+fmt(d.payout):'')+(d.platform==='Airbnb'?' • Actual Airbnb: '+rm(d.actual)+' • '+reconcileLabel(d):''):''))].join('\n');
+  return ['THE 5R VILLA — PLAN BOOKING',scope,items.length+' tempahan • '+items.reduce((s,d)=>s+d.nights,0)+' malam','',...items.map((d,i)=> (i+1)+'. '+dateText(d.ci)+' → '+dateText(d.co)+' ('+d.nights+' malam)\n'+clean(d.guest)+' • '+clean(d.platform)+' • '+clean(villaName(d.villa))+(showMoney?'\n'+rm(d.amount)+(d.payout?' • Jangka payout '+fmt(d.payout):'')+(d.platform==='Airbnb'?' • Actual Airbnb: '+rm(d.actual)+' • '+reconcileLabel(d):''):''))].join('\n');
  }
  function csv(items,showMoney){
   const safe=(v)=>{let s=String(v??'');if(/^[\s]*[=+@-]|^[\t\r\n]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};
-  const header=['Check-in','Check-out','Guest','Platform','Villa','Malam',...(showMoney?['Amaun sewa / net payout (RM)','Actual Airbnb (RM)','Beza actual - Admin (RM)','Tally','Tarikh jangka payout']:[])];
-  return '\uFEFF'+[header,...items.map(d=>[fmt(d.ci),fmt(d.co),d.guest,d.platform,villaName(d.villa),d.nights,...(showMoney?[d.amount===null?'':(d.amount/100).toFixed(2),d.platform==='Airbnb'&&d.actual!==null?(d.actual/100).toFixed(2):'',d.platform==='Airbnb'&&d.diff!==null?(d.diff/100).toFixed(2):'',reconcileLabel(d),d.payout?fmt(d.payout):'']:[])])].map(r=>r.map(safe).join(',')).join('\r\n');
+  const header=['Check-in','Check-out','Guest','Platform','Villa','Malam',...(showMoney?['Amaun sewa / net payout (RM)','Actual Airbnb (RM)','Beza actual - Admin (RM)','Tally','Tarikh jangka payout']:[]),'Hari check-in','Hari check-out'];
+  return '\uFEFF'+[header,...items.map(d=>[fmt(d.ci),fmt(d.co),d.guest,d.platform,villaName(d.villa),d.nights,...(showMoney?[d.amount===null?'':(d.amount/100).toFixed(2),d.platform==='Airbnb'&&d.actual!==null?(d.actual/100).toFixed(2):'',d.platform==='Airbnb'&&d.diff!==null?(d.diff/100).toFixed(2):'',reconcileLabel(d),d.payout?fmt(d.payout):'']:[]),weekday(d.ci),weekday(d.co)])].map(r=>r.map(safe).join(',')).join('\r\n');
  }
  function scope(){
   const month=$('v241PlanMonth').value,villa=$('v241PlanVilla').value;
@@ -11331,7 +11339,7 @@ getTransactions=function(){
   if(cancelledOnly)$('v241PlanSummary').textContent=items.length+' booking dibatalkan • Tidak termasuk dalam perancangan aktif';
   const airbnb=items.filter(d=>d.platform==='Airbnb');
   if(!cancelledOnly&&showMoney&&airbnb.length)$('v241PlanSummary').textContent+=' • Airbnb tally '+airbnb.filter(d=>d.checked).length+'/'+airbnb.length;
-  $('v241PlanTable').innerHTML='<table><thead><tr><th>Check-in</th><th>Check-out</th><th>Guest / Platform</th><th>Malam</th><th>Villa</th>'+(showMoney?'<th>Amaun Admin (RM)</th><th>Actual Airbnb (RM)</th><th>Beza (RM)</th><th>Tally</th><th>Jangka payout</th>':'')+'</tr></thead><tbody>'+items.map(d=>'<tr><td>'+fmt(d.ci)+'</td><td>'+fmt(d.co)+'</td><td><strong>'+esc(d.guest)+'</strong><div>'+v240PlatformMark(d.platform)+'</div>'+dateMark(d)+(d.cancelled?'<span class="v243-cancelled">DIBATALKAN</span>':'')+'<button type="button" class="v243-delete" data-v243-delete="'+esc(d.id||'')+'" '+(!ready||busy.size||!d.id?'disabled':'')+'>Delete</button></td><td>'+d.nights+'</td><td>'+esc(villaName(d.villa))+'</td>'+(showMoney?'<td>'+esc(d.amount===null?'Belum diisi':(d.amount/100).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2}))+'</td>'+reconCells(d,ready)+'<td>'+fmt(d.payout)+'</td>':'')+'</tr>').join('')+(items.length?'':'<tr><td colspan="'+(showMoney?10:5)+'">'+(ready?'Tiada tempahan dalam pilihan ini.':'Menunggu rekod...')+'</td></tr>')+'</tbody></table>';
+  $('v241PlanTable').innerHTML='<table><thead><tr><th>Check-in</th><th>Check-out</th><th>Guest / Platform</th><th>Malam</th><th>Villa</th>'+(showMoney?'<th>Amaun Admin (RM)</th><th>Actual Airbnb (RM)</th><th>Beza (RM)</th><th>Tally</th><th>Jangka payout</th>':'')+'</tr></thead><tbody>'+items.map(d=>'<tr><td>'+dateCell(d.ci)+'</td><td>'+dateCell(d.co)+'</td><td><strong>'+esc(d.guest)+'</strong><div>'+v240PlatformMark(d.platform)+'</div>'+dateMark(d)+(d.cancelled?'<span class="v243-cancelled">DIBATALKAN</span>':'')+'<button type="button" class="v243-delete" data-v243-delete="'+esc(d.id||'')+'" '+(!ready||busy.size||!d.id?'disabled':'')+'>Delete</button></td><td>'+d.nights+'</td><td>'+esc(villaName(d.villa))+'</td>'+(showMoney?'<td>'+esc(d.amount===null?'Belum diisi':(d.amount/100).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2}))+'</td>'+reconCells(d,ready)+'<td>'+fmt(d.payout)+'</td>':'')+'</tr>').join('')+(items.length?'':'<tr><td colspan="'+(showMoney?10:5)+'">'+(ready?'Tiada tempahan dalam pilihan ini.':'Menunggu rekod...')+'</td></tr>')+'</tbody></table>';
   ['v241PlanWA','v241PlanCopy','v241PlanCSV'].forEach(id=>$(id).disabled=!ready||!items.length||busy.size>0||cancelledOnly);
   renderCalendar();
  }
@@ -11365,7 +11373,7 @@ getTransactions=function(){
   a.href=url;a.download='THE5RVILLA_PLAN_BOOKING_'+V218.today()+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);
  };
  window.v241RenderPlan=render;
- window.VillaBookingPlan={rows,monthChoices,shareText,csv,reconciliation,parseActual,reconcileLabel,dateMatch,unmatched};
+ window.VillaBookingPlan={rows,monthChoices,shareText,csv,reconciliation,parseActual,reconcileLabel,dateMatch,unmatched,weekday,dateCell};
 })();
 
 </script>
