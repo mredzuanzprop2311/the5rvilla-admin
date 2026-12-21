@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>V2.24.8 · THE 5R VILLA ADMIN · PLAN BOOKING COMPACT</title>
+<title>V2.24.9 · THE 5R VILLA ADMIN · PLAN BOOKING COMPACT DELETE</title>
 <style>
 *{box-sizing:border-box}
 body{font-family:Arial,sans-serif;background:#f4f7fb;margin:0;color:#172033}
@@ -1187,7 +1187,9 @@ h3{font-size:19px;line-height:1.25;font-weight:800}
 #v241PlanPanel .v243-delete{display:inline-flex;justify-content:center;align-items:center;min-height:26px;width:auto;margin:0;padding:2px 5px;background:#fff1f2;color:#b91c1c;border:1px solid #fecaca;border-radius:5px;font-size:10px;font-weight:800}
 #v241PlanPanel .v243-delete:disabled{opacity:.5;cursor:not-allowed}
 #v241PlanPanel .v248-checkout-actions{display:flex;align-items:center;flex-wrap:wrap;gap:2px 4px;margin-top:3px;max-width:116px}
-#v241PlanPanel .v248-guest-name{display:block;line-height:1.25}
+#v241PlanPanel .v249-guest-head{display:flex;align-items:center;gap:4px;min-width:0}
+#v241PlanPanel .v248-guest-name{display:block;line-height:1.25;flex:1;min-width:0;overflow-wrap:anywhere}
+#v241PlanPanel .v249-guest-head .v243-delete{flex:none;white-space:nowrap}
 #v241PlanPanel .v245-day{margin-top:2px}
 #v241PlanPanel .v239-platform-mark{margin:3px 0 0;padding:2px 5px}
 
@@ -11230,7 +11232,10 @@ getTransactions=function(){
   return '<label class="v246-date-review'+(manual?' manual':'')+'" title="'+esc(full)+'"><input type="checkbox" data-v246-review="'+esc(d.id||'')+'" '+(checked?'checked ':'')+(disabled?'disabled ':'')+' aria-label="'+esc(full+' — '+d.guest)+'"> '+short+'</label>';
  }
  function checkoutActions(d,ready){
-  return '<div class="v248-checkout-actions">'+dateReviewControl(d)+'<button type="button" class="v243-delete" data-v243-delete="'+esc(d.id||'')+'" '+(!ready||busy.size||!d.id?'disabled':'')+'>Delete</button></div>';
+  return d.cancelled?'':'<div class="v248-checkout-actions">'+dateReviewControl(d)+'</div>';
+ }
+ function guestDelete(d,ready){
+  return '<button type="button" class="v243-delete" data-v243-delete="'+esc(d.id||'')+'" '+(!ready||busy.size||!d.id?'disabled':'')+'>Delete</button>';
  }
  async function persistDateReview(d,checked){
   if(!auth.currentUser||v241PlanLoadState!=='ready'||!d.id||busy.has(d.id))return;
@@ -11407,7 +11412,7 @@ getTransactions=function(){
   if(cancelledOnly)$('v241PlanSummary').textContent=items.length+' booking dibatalkan • Tidak termasuk dalam perancangan aktif';
   const airbnb=items.filter(d=>d.platform==='Airbnb');
   if(!cancelledOnly&&showMoney&&airbnb.length)$('v241PlanSummary').textContent+=' • Airbnb tally '+airbnb.filter(d=>d.checked).length+'/'+airbnb.length;
-  $('v241PlanTable').innerHTML='<table><thead><tr><th>Check-in</th><th>Check-out</th><th>Guest / Platform</th><th>Malam</th><th>Villa</th>'+(showMoney?'<th>Amaun Admin (RM)</th><th>Actual Airbnb (RM)</th><th>Beza (RM)</th><th>Tally</th><th>Jangka payout</th>':'')+'</tr></thead><tbody>'+items.map(d=>'<tr><td>'+dateCell(d.ci)+guestWaLink(d,ready)+'</td><td>'+dateCell(d.co)+checkoutActions(d,ready)+'</td><td><strong class="v248-guest-name">'+esc(d.guest)+'</strong><div>'+v240PlatformMark(d.platform)+'</div>'+dateMark(d)+(d.cancelled?'<span class="v243-cancelled">DIBATALKAN</span>':'')+'</td><td>'+d.nights+'</td><td>'+esc(villaName(d.villa))+'</td>'+(showMoney?'<td>'+esc(d.amount===null?'Belum diisi':(d.amount/100).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2}))+'</td>'+reconCells(d,ready)+'<td>'+fmt(d.payout)+'</td>':'')+'</tr>').join('')+(items.length?'':'<tr><td colspan="'+(showMoney?10:5)+'">'+(ready?'Tiada tempahan dalam pilihan ini.':'Menunggu rekod...')+'</td></tr>')+'</tbody></table>';
+  $('v241PlanTable').innerHTML='<table><thead><tr><th>Check-in</th><th>Check-out</th><th>Guest / Platform</th><th>Malam</th><th>Villa</th>'+(showMoney?'<th>Amaun Admin (RM)</th><th>Actual Airbnb (RM)</th><th>Beza (RM)</th><th>Tally</th><th>Jangka payout</th>':'')+'</tr></thead><tbody>'+items.map(d=>'<tr><td>'+dateCell(d.ci)+guestWaLink(d,ready)+'</td><td>'+dateCell(d.co)+checkoutActions(d,ready)+'</td><td><div class="v249-guest-head"><strong class="v248-guest-name">'+esc(d.guest)+'</strong>'+guestDelete(d,ready)+'</div><div>'+v240PlatformMark(d.platform)+'</div>'+dateMark(d)+(d.cancelled?'<span class="v243-cancelled">DIBATALKAN</span>':'')+'</td><td>'+d.nights+'</td><td>'+esc(villaName(d.villa))+'</td>'+(showMoney?'<td>'+esc(d.amount===null?'Belum diisi':(d.amount/100).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2}))+'</td>'+reconCells(d,ready)+'<td>'+fmt(d.payout)+'</td>':'')+'</tr>').join('')+(items.length?'':'<tr><td colspan="'+(showMoney?10:5)+'">'+(ready?'Tiada tempahan dalam pilihan ini.':'Menunggu rekod...')+'</td></tr>')+'</tbody></table>';
   ['v241PlanWA','v241PlanCopy','v241PlanCSV'].forEach(id=>$(id).disabled=!ready||!items.length||busy.size>0||cancelledOnly);
   renderCalendar();
  }
