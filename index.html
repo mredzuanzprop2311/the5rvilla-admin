@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>V2.24.9 · THE 5R VILLA ADMIN · PLAN BOOKING COMPACT DELETE</title>
+<title>V2.24.10 · THE 5R VILLA ADMIN · PLAN BOOKING RINGKAS</title>
 <style>
 *{box-sizing:border-box}
 body{font-family:Arial,sans-serif;background:#f4f7fb;margin:0;color:#172033}
@@ -1267,7 +1267,7 @@ h3{font-size:19px;line-height:1.25;font-weight:800}
   <textarea id="v241PlanCopyFallback" hidden readonly aria-label="Senarai untuk disalin"></textarea>
   <div class="v241-plan-table" id="v241PlanTable" tabindex="0" aria-label="Senarai tempahan; leret untuk lajur lain"></div>
   <div id="v244CalendarUnmatched"></div>
-  <p class="v241-plan-note">Leret jadual ke kanan untuk lajur lain. Malam dan amaun menunjukkan keseluruhan tempahan, bukan bahagian bulan sahaja. Amaun = sewa Direct atau net payout dijangka bagi platform (tidak termasuk SD). Actual Airbnb diisi sendiri daripada penyata Airbnb (bukan jumlah yang disahkan masuk bank). Tick Tally hanya apabila sama dengan net payout Admin. Tarikh payout bukan bukti duit diterima. Booking dibatalkan diasingkan. Delete memindahkan booking ke Trash (boleh Restore). Blok iCal tanpa padanan tarikh Admin dipaparkan berasingan. Tarikh tally hanya padanan blok kalendar, bukan bukti nama, status tempahan atau amaun sebenar. Tick Semak manual bagi booking yang tiada padanan atau berbeza. Status kalendar tetap dipaparkan. Semakan amaun kekal berasingan.</p>
+  <p class="v241-plan-note">Leret jadual ke kanan untuk lajur lain. Malam dan amaun menunjukkan keseluruhan tempahan, bukan bahagian bulan sahaja. Amaun = sewa Direct atau net payout dijangka bagi platform (tidak termasuk SD). Booking dibatalkan diasingkan. Delete memindahkan booking ke Trash (boleh Restore). Blok iCal tanpa padanan tarikh Admin dipaparkan berasingan. Tarikh tally hanya padanan blok kalendar, bukan bukti nama, status tempahan atau amaun sebenar. Tick Semak manual bagi booking yang tiada padanan atau berbeza. Status kalendar tetap dipaparkan.</p>
  </div>
 </section>
 <div id="v214CurrentPanel" class="v214-panel hidden"></div>
@@ -11334,12 +11334,12 @@ getTransactions=function(){
  }
  function shareText(items,showMoney,scope){
   const clean=s=>String(s).replace(/[\r\n\t]+/g,' ');
-  return ['THE 5R VILLA — PLAN BOOKING',scope,items.length+' tempahan • '+items.reduce((s,d)=>s+d.nights,0)+' malam','',...items.map((d,i)=> (i+1)+'. '+dateText(d.ci)+' → '+dateText(d.co)+' ('+d.nights+' malam)\n'+clean(d.guest)+' • '+clean(d.platform)+' • '+clean(villaName(d.villa))+(showMoney?'\n'+rm(d.amount)+(d.payout?' • Jangka payout '+fmt(d.payout):'')+(d.platform==='Airbnb'?' • Actual Airbnb: '+rm(d.actual)+' • '+reconcileLabel(d):''):''))].join('\n');
+  return ['THE 5R VILLA — PLAN BOOKING',scope,items.length+' tempahan • '+items.reduce((s,d)=>s+d.nights,0)+' malam','',...items.map((d,i)=> (i+1)+'. '+dateText(d.ci)+' → '+dateText(d.co)+' ('+d.nights+' malam)\n'+clean(d.guest)+' • '+clean(d.platform)+' • '+clean(villaName(d.villa))+(showMoney?'\n'+rm(d.amount):''))].join('\n');
  }
  function csv(items,showMoney){
   const safe=(v)=>{let s=String(v??'');if(/^[\s]*[=+@-]|^[\t\r\n]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};
-  const header=['Check-in','Check-out','Guest','Platform','Villa','Malam',...(showMoney?['Amaun sewa / net payout (RM)','Actual Airbnb (RM)','Beza actual - Admin (RM)','Tally','Tarikh jangka payout']:[]),'Hari check-in','Hari check-out'];
-  return '\uFEFF'+[header,...items.map(d=>[fmt(d.ci),fmt(d.co),d.guest,d.platform,villaName(d.villa),d.nights,...(showMoney?[d.amount===null?'':(d.amount/100).toFixed(2),d.platform==='Airbnb'&&d.actual!==null?(d.actual/100).toFixed(2):'',d.platform==='Airbnb'&&d.diff!==null?(d.diff/100).toFixed(2):'',reconcileLabel(d),d.payout?fmt(d.payout):'']:[]),weekday(d.ci),weekday(d.co)])].map(r=>r.map(safe).join(',')).join('\r\n');
+  const header=['Check-in','Check-out','Guest','Platform','Villa','Malam',...(showMoney?['Amaun sewa / net payout (RM)']:[]),'Hari check-in','Hari check-out'];
+  return '\uFEFF'+[header,...items.map(d=>[fmt(d.ci),fmt(d.co),d.guest,d.platform,villaName(d.villa),d.nights,...(showMoney?[d.amount===null?'':(d.amount/100).toFixed(2)]:[]),weekday(d.ci),weekday(d.co)])].map(r=>r.map(safe).join(',')).join('\r\n');
  }
  function scope(){
   const month=$('v241PlanMonth').value,villa=$('v241PlanVilla').value;
@@ -11410,9 +11410,7 @@ getTransactions=function(){
   $('v241PlanSummary').textContent=items.length+' tempahan • '+items.reduce((sum,d)=>sum+d.nights,0)+' malam'+(showMoney?' • '+rm(known.reduce((sum,d)=>sum+d.amount,0))+(known.length!==items.length?' (amaun diketahui; '+(items.length-known.length)+' belum diisi)':''):'');
   $('v241PlanState').textContent=ready?'':v241PlanLoadState==='error'?'Data tidak dapat disahkan. Tekan Refresh sebelum berkongsi.':'Sedang memuatkan rekod Admin. Tunggu sehingga selesai.';
   if(cancelledOnly)$('v241PlanSummary').textContent=items.length+' booking dibatalkan • Tidak termasuk dalam perancangan aktif';
-  const airbnb=items.filter(d=>d.platform==='Airbnb');
-  if(!cancelledOnly&&showMoney&&airbnb.length)$('v241PlanSummary').textContent+=' • Airbnb tally '+airbnb.filter(d=>d.checked).length+'/'+airbnb.length;
-  $('v241PlanTable').innerHTML='<table><thead><tr><th>Check-in</th><th>Check-out</th><th>Guest / Platform</th><th>Malam</th><th>Villa</th>'+(showMoney?'<th>Amaun Admin (RM)</th><th>Actual Airbnb (RM)</th><th>Beza (RM)</th><th>Tally</th><th>Jangka payout</th>':'')+'</tr></thead><tbody>'+items.map(d=>'<tr><td>'+dateCell(d.ci)+guestWaLink(d,ready)+'</td><td>'+dateCell(d.co)+checkoutActions(d,ready)+'</td><td><div class="v249-guest-head"><strong class="v248-guest-name">'+esc(d.guest)+'</strong>'+guestDelete(d,ready)+'</div><div>'+v240PlatformMark(d.platform)+'</div>'+dateMark(d)+(d.cancelled?'<span class="v243-cancelled">DIBATALKAN</span>':'')+'</td><td>'+d.nights+'</td><td>'+esc(villaName(d.villa))+'</td>'+(showMoney?'<td>'+esc(d.amount===null?'Belum diisi':(d.amount/100).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2}))+'</td>'+reconCells(d,ready)+'<td>'+fmt(d.payout)+'</td>':'')+'</tr>').join('')+(items.length?'':'<tr><td colspan="'+(showMoney?10:5)+'">'+(ready?'Tiada tempahan dalam pilihan ini.':'Menunggu rekod...')+'</td></tr>')+'</tbody></table>';
+  $('v241PlanTable').innerHTML='<table><thead><tr><th>Check-in</th><th>Check-out</th><th>Guest / Platform</th><th>Malam</th><th>Villa</th>'+(showMoney?'<th>Amaun Admin (RM)</th>':'')+'</tr></thead><tbody>'+items.map(d=>'<tr><td>'+dateCell(d.ci)+guestWaLink(d,ready)+'</td><td>'+dateCell(d.co)+checkoutActions(d,ready)+'</td><td><div class="v249-guest-head"><strong class="v248-guest-name">'+esc(d.guest)+'</strong>'+guestDelete(d,ready)+'</div><div>'+v240PlatformMark(d.platform)+'</div>'+dateMark(d)+(d.cancelled?'<span class="v243-cancelled">DIBATALKAN</span>':'')+'</td><td>'+d.nights+'</td><td>'+esc(villaName(d.villa))+'</td>'+(showMoney?'<td>'+esc(d.amount===null?'Belum diisi':(d.amount/100).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2}))+'</td>':'')+'</tr>').join('')+(items.length?'':'<tr><td colspan="'+(showMoney?6:5)+'">'+(ready?'Tiada tempahan dalam pilihan ini.':'Menunggu rekod...')+'</td></tr>')+'</tbody></table>';
   ['v241PlanWA','v241PlanCopy','v241PlanCSV'].forEach(id=>$(id).disabled=!ready||!items.length||busy.size>0||cancelledOnly);
   renderCalendar();
  }
