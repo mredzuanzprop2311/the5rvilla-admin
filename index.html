@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>V2.24.16 · THE 5R VILLA ADMIN · KALENDAR 2 BULAN</title>
+<title>V2.24.17 · THE 5R VILLA ADMIN · KALENDAR TARIKH JELAS</title>
 <style>
 *{box-sizing:border-box}
 body{font-family:Arial,sans-serif;background:#f4f7fb;margin:0;color:#172033}
@@ -1212,8 +1212,8 @@ h3{font-size:19px;line-height:1.25;font-weight:800}
 .v2411-header{background:#101114;color:#F5F1E8}.v2412-dow{font-size:11px;font-weight:850;text-align:center;padding:8px 0}.v2412-weekdates{background:#f5f1e8}.v2412-weekdates .v2411-day{color:#101114;min-height:30px;border-left:1px solid #e7e0cf}.v2412-weekdates .v2411-day.today{background:#D4AF37;color:#101114}.v2412-weekdates .v2411-day.out{opacity:.28}.v2412-weekdates .v2411-day.next{background:#f3e7bf;color:#493815}.v2412-weekdates .v2411-day.next.today{background:#D4AF37;color:#101114}.v2412-weekdates .v2411-day small{font-size:8px;line-height:1}.v2411-night.next{background:#fff9eb}
 .v2411-header .v2411-label{color:#D4AF37}
 .v2411-label{font-size:10px;font-weight:850;display:flex;align-items:center;justify-content:center;padding:5px 3px;text-align:center;grid-column:1;grid-row:1/-1;z-index:2}
-.v2411-header .v2411-day{background:transparent;color:#F5F1E8;font-size:10px;padding:5px 1px;line-height:1.15;border:0;border-left:1px solid #ffffff20;border-radius:0;min-height:38px;margin:0;width:100%;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:none}
-.v2411-header .v2411-day strong{font-size:13px}
+.v2411-header .v2411-day{background:transparent;color:#101114;font-size:10px;padding:5px 1px;line-height:1.15;border:0;border-left:1px solid #ffffff20;border-radius:0;min-height:38px;margin:0;width:100%;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:none}
+.v2411-header .v2411-day strong{font-size:14px}
 .v2411-header .v2411-day.today{background:#D4AF37;color:#101114}
 .v2411-header .v2411-day.out{opacity:.3}
 .v2411-lane{border-top:1px solid #e7e0cf;grid-auto-rows:43px;min-height:43px;grid-template-columns:repeat(14,minmax(0,1fr))}
@@ -1253,6 +1253,14 @@ h3{font-size:19px;line-height:1.25;font-weight:800}
 #v2413PlanCalendar .v2413-calnav strong{font-size:14px;text-align:center;flex:1}
 #v2413PlanCalendar .v2411-day{margin:0!important;padding:5px 1px!important;min-height:30px!important}
 #v2413PlanCalendar .v2411-bar{width:auto!important;margin:3px 2px!important;padding:4px!important}
+/* V2.24.17 — all three calendars use readable date numerals; prevent inherited white text. */
+.v2411-timeline .v2412-weekdates .v2411-day{color:#101114!important;background:#F5F1E8!important;min-height:32px!important;opacity:1!important;line-height:1.2!important}
+.v2411-timeline .v2412-weekdates .v2411-day strong{color:inherit!important;font-size:14px!important;font-weight:900!important;display:block!important;visibility:visible!important;opacity:1!important}
+.v2411-timeline .v2412-weekdates .v2411-day small{color:inherit!important;font-size:9px!important;font-weight:750!important;display:block!important}
+.v2411-timeline .v2412-weekdates .v2411-day.next{background:#F3E7BF!important;color:#493815!important}
+.v2411-timeline .v2412-weekdates .v2411-day.out{background:#F1F1F1!important;color:#566176!important;opacity:1!important}
+.v2411-timeline .v2412-weekdates .v2411-day.today{background:#D4AF37!important;color:#101114!important}
+
 </style>
 </head>
 <body>
