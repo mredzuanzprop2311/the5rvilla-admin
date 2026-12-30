@@ -3,7 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>V2.24.17 · THE 5R VILLA ADMIN · KALENDAR TARIKH JELAS</title>
+<title>V2.24.18 · THE 5R VILLA ADMIN · SATU KALENDAR</title>
+<style id="v2418-one-calendar">
+#v2192AirbnbMonitor,#v2169CalendarCard,#v2193UpcomingCalendar,#v2194UpcomingTallyCalendar,#v2196RequestTallyCalendar,#v2413PlanCalendar,#v2194DashboardTallyCalendar .v2411-detail {display:none!important}
+#v2418CalendarHealth{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}
+#v2418CalendarHealth button{width:auto!important;margin:0!important;min-height:32px;padding:7px 10px;border-radius:8px;font-weight:800}
+#v2418CalendarHealth .problem{background:#b91c1c;color:white} #v2418CalendarHealth .healthy{background:#166534;color:white} #v2418CalendarHealth .pending{background:#fef3c7;color:#92400e}
+</style>
 <style>
 *{box-sizing:border-box}
 body{font-family:Arial,sans-serif;background:#f4f7fb;margin:0;color:#172033}
@@ -9048,19 +9054,6 @@ function v2411CalendarTimeline(y,m,today,items=v2411CalendarItems(),showLegend=t
 function v2194RenderTallyCard(target){
  const card=v2194EnsureTallyCard(target);if(!card)return;
  const y=v2194TallyDate.getFullYear(),m=v2194TallyDate.getMonth(),today=localTodayISO();
- const first=new Date(y,m,1),days=new Date(y,m+1,0).getDate();
- let cells=["Ahd","Isn","Sel","Rab","Kha","Jum","Sab"].map(x=>`<div class="v2194-dow">${x}</div>`).join("");
- for(let i=0;i<first.getDay();i++)cells+="<div></div>";
- for(let day=1;day<=days;day++){
-  const k=`${y}-${String(m+1).padStart(2,"0")}-${String(day).padStart(2,"0")}`,x=v2194DayData(k);
-  const has=x.admins.length||x.exts.length,admin=x.admins[0],ext=x.exts[0],state=x.primary;
-  const adminName=admin?(admin.d.guestName||admin.d.guest||"Guest"):"—";
-  const adminPlatform=admin?String(admin.d.platform||""):"";
-  const abnbText=ext?`${v2172SourceMeta(ext.d.platform).short} ✓`:"OTA —";
-  let adminText=admin?`ADMIN ${adminPlatform==="Direct"?"DIRECT ":""}${adminName}`:"ADMIN —";
-  const badge=state?`<span class="v2194-state ${v2194StateClass(state.code)}">${v2194Esc(state.label)}</span>`:"";
-  cells+=`<div class="v2194-day ${has?"clickable":""} ${k===today?"today":""}" data-v2194-date="${k}" ${has?`onclick="v2194OpenDate('${k}')"`:""}><div class="v2194-num">${day}</div><span class="v2194-slot ${ext?"abnb":"none"}">${v2194Esc(abnbText)}</span><span class="v2194-slot ${admin?(adminPlatform==="Direct"?"direct":"admin"):"none"}">${v2194Esc(adminText)}</span>${badge}</div>`;
- }
  card.innerHTML=`
   <div class="v2194-tally-head">
    <div><div class="v2194-tally-title">KALENDAR THE 5R VILLA</div><div class="v2194-tally-sub">Sebulan penuh · Tally tarikh dan semakan guest.</div></div>
@@ -9068,7 +9061,8 @@ function v2194RenderTallyCard(target){
   </div>
   <div id="v2414SharedCalendar-${target}">${typeof window.v2414SharedTimeline==='function'?window.v2414SharedTimeline(y,m,today,target):''}</div>
   <div id="v2416GuestDetail-${target}" hidden></div>
-  <details class="v2411-detail"><summary>Semakan harian Airbnb / Admin</summary><div class="v2194-grid">${cells}</div><div class="v2194-legend"><span>A = Airbnb · B = Booking.com</span><span>ADMIN = rekod guest sistem</span><span>TALLY ✓ = range sama</span><span>DATE MISMATCH = range tak sama</span><span>MANUAL CLOSE = bukan guest</span></div></details>`;
+  ${target==="dashboard"?`<div id="v2418CalendarHealth" role="status"></div>`:""}`;
+ if(target==="dashboard")window.v2418RefreshHealth?.();
 }
 function v2194RenderAllTally(){
  v2194RenderTallyCard("upcoming");
@@ -9084,7 +9078,10 @@ function v2201MinMonth(){
 }
 function v2201MaxMonth(){
  const d=v2201MinMonth();
- return new Date(d.getFullYear(),d.getMonth()+5,1);
+ const baseline=new Date(d.getFullYear(),d.getMonth()+5,1),latest=window.v2418LatestMonth?.();
+ if(!latest)return baseline;
+ const [y,m]=latest.split("-").map(Number),end=new Date(y,m-1,1);
+ return end>baseline?end:baseline;
 }
 function v2201ClampMonth(d){
  const x=v2201MonthStart(d),min=v2201MinMonth(),max=v2201MaxMonth();
@@ -9259,6 +9256,7 @@ window.THE5R_DASHBOARD_CLEAN_VERSION="V2.19.4_14DAY_TALLY";
 // ============================================================
 
 function v2195MonthIssues(monthKey){
+ if(window.v2418Issues)return window.v2418Issues().filter(x=>x.month===monthKey);
  if(v2172CalendarFeedState.status!=="ready")return [];
  if(!v2204InWindowKey(monthKey))return [];
  const today=localTodayISO();
@@ -9308,7 +9306,7 @@ function v2195MonthIssues(monthKey){
 }
 
 function v2195OpenMonthIssues(monthKey){
- if(v2172CalendarFeedState.status!=="ready"){
+ if((window.v2418Ready?!window.v2418Ready():v2172CalendarFeedState.status!=="ready")){
   alert("Padanan belum disahkan. Jalankan SYNC & CHECK OTA dahulu.");
   return;
  }
@@ -9316,16 +9314,16 @@ function v2195OpenMonthIssues(monthKey){
  if(!issues.length){alert("Bulan ini sudah TALLY. Tiada error untuk disemak.");return;}
  const [y,m]=monthKey.split("-").map(Number);
  v2194TallyDate=v2201ClampMonth(new Date(y,m-1,1));
- v214ActivateTab("upcoming");
+ v214ActivateTab("dashboard");
  setTimeout(()=>{
-  v2194RenderTallyCard("upcoming");
-  const card=$("v2194UpcomingTallyCalendar");
+  v2194RenderTallyCard("dashboard");
+  const card=$("v2194DashboardTallyCalendar");
   if(card)card.scrollIntoView({behavior:"smooth",block:"start"});
   issues.forEach(x=>{
-   const el=document.querySelector(`#v2194UpcomingTallyCalendar [data-v2194-date="${x.checkIn}"]`);
+   const el=document.querySelector(`#v2194DashboardTallyCalendar [data-v2194-date="${x.checkIn}"]`);
    if(el)el.classList.add("v2195-error-date");
   });
-  const first=document.querySelector(`#v2194UpcomingTallyCalendar [data-v2194-date="${issues[0].checkIn}"]`);
+  const first=document.querySelector(`#v2194DashboardTallyCalendar [data-v2194-date="${issues[0].checkIn}"]`);
   if(first)setTimeout(()=>first.scrollIntoView({behavior:"smooth",block:"center"}),180);
  },140);
 }
@@ -9344,7 +9342,7 @@ function v2195OpenIssueChoice(issue){
  const m=v2195EnsureIssueModal();v2195CurrentIssue=issue;
  const ci=issue.checkIn||"",co=issue.checkOut||"";
  $("v2195IssueTitle").textContent=issue.type==="DATE_MISMATCH"?"⚠ DATE MISMATCH":issue.type==="NO_AIRBNB"?"⚠ ADMIN ADA • AIRBNB TIADA":"⚠ AIRBNB ADA • ADMIN BELUM ADA";
- $("v2195IssueMeta").innerHTML=`Range: <b>${v2194Esc(ci)} → ${v2194Esc(co)}</b><br>${issue.type==="MISSING_ADMIN"?"Pilih Guest Request jika ini booking guest sebenar. Pilih Manual Close jika tarikh Airbnb memang ditutup sendiri.":issue.type==="DATE_MISMATCH"?"Tarikh Airbnb dan Admin bertindih tetapi range tidak sama. Semak guest atau betulkan tarikh.":"Semak sama ada booking Airbnb dibatalkan / berubah."}`;
+ $("v2195IssueMeta").innerHTML=`Tarikh ${issue.event?"Airbnb":"Admin"}: <b>${v2194Esc(ci)} → ${v2194Esc(co)}</b>${issue.admin&&issue.event?`<br>Tarikh Admin: <b>${v2194Esc(issue.admin.checkIn)} → ${v2194Esc(issue.admin.checkOut)}</b>`:""}<br>${issue.type==="MISSING_ADMIN"?"Pilih Guest Request jika ini booking guest sebenar. Pilih Manual Close jika tarikh Airbnb memang ditutup sendiri.":issue.type==="DATE_MISMATCH"?"Tarikh Airbnb dan Admin bertindih tetapi range tidak sama. Semak guest atau betulkan tarikh.":"Semak sama ada booking Airbnb dibatalkan / berubah."}`;
  let html="";
  if(issue.event){
   html+=`<button class="v2195-request-btn" onclick="v2195StartGuestRequest('${v2194Esc(ci)}','${v2194Esc(co)}')">+ GUEST REQUEST — TARIKH SIAP ISI</button>`;
@@ -9362,8 +9360,8 @@ function v2195OpenIssueChoice(issue){
 // show the choice panel instead of forcing only Manual Close.
 const v2195BaseOpenDate=v2194OpenDate;
 v2194OpenDate=function(dateKey){
- const month=String(dateKey).slice(0,7),issues=v2195MonthIssues(month);
- const issue=issues.find(x=>dateKey>=x.checkIn&&dateKey<x.checkOut);
+ const month=String(dateKey).slice(0,7),issues=window.v2418Issues?window.v2418Issues():v2195MonthIssues(month);
+ const issue=issues.find(x=>(dateKey>=x.checkIn&&dateKey<x.checkOut)||(x.admin&&dateKey>=String(x.admin.checkIn).slice(0,10)&&dateKey<String(x.admin.checkOut).slice(0,10)));
  if(issue){v2195OpenIssueChoice(issue);return;}
  return v2195BaseOpenDate(dateKey);
 };
@@ -9607,6 +9605,7 @@ window.THE5R_REQUEST_CALENDAR_VERSION="V2.19.6_REQUEST_CALENDAR";
 // ============================================================
 
 function v2197AllCurrentFutureIssues(){
+ if(window.v2418Issues)return window.v2418Issues();
  const months=new Set();
  try{
   (typeof v2192CurrentEvents==="function"?v2192CurrentEvents():[]).forEach(e=>{
@@ -9687,8 +9686,8 @@ function v2197RefreshNavHealth(){
 
  // Upcoming = all current/future range mismatches, missing/extra Airbnb records.
  v2197SetBadge(upBadge,globalCount,"Upcoming / tarikh");
- if(v2172CalendarFeedState.status!=="ready"){
-  [dashBadge,upBadge].forEach(b=>{
+ if((window.v2418Ready?!window.v2418Ready():v2172CalendarFeedState.status!=="ready")){
+  [dashBadge,upBadge,reqBadge].forEach(b=>{
    if(!b)return;
    b.className="v2197-health amber";
    b.textContent="?";
@@ -9823,9 +9822,10 @@ function v2199OpenErrors(scope="dashboard"){
  $("v2199ErrorTitle").textContent=`${scopeName} — Perlu Semak`;
  $("v2199ErrorSub").textContent=scope==="requests"
    ?`Tarikh Airbnb/Admin yang perlukan detail guest + ${activeReq} Guest Request aktif. Tekan terus untuk pergi ke tarikh masalah.`
-   :"Senarai error hanya untuk 6 bulan operasi semasa. Bila dibetulkan, tanda merah akan hilang automatik.";
+   :"Semua tempahan Airbnb akan datang. Bila dibetulkan, tanda merah akan hilang automatik.";
 
- if(!issues.length){
+ if(window.v2418Ready&&!window.v2418Ready()){$("v2199ErrorList").innerHTML='<div class="v2199-item">Airbnb atau rekod Admin belum dapat disahkan. Cuba semak semula.</div>';}
+ else if(!issues.length){
   $("v2199ErrorList").innerHTML=`<div class="v2199-ok">✓ Tiada error Airbnb ↔ Admin sekarang.${scope==="requests"&&activeReq?` Masih ada ${activeReq} Guest Request aktif untuk diproses.`:""}</div>`;
  }else{
   $("v2199ErrorList").innerHTML=issues.map((x,i)=>{
@@ -9833,7 +9833,7 @@ function v2199OpenErrors(scope="dashboard"){
    const guest=x.admin?.guestName||x.admin?.guest||"";
    return `<div class="v2199-item">
     <div class="v2199-top">
-     <div><div class="v2199-type">⚠ ${v2194Esc(v2199IssueLabel(x.type))}</div><div class="v2199-meta">${v2194Esc(x.checkIn||"-")} → ${v2194Esc(x.checkOut||"-")}${guest?`<br>Admin: ${v2194Esc(guest)}`:""}</div></div>
+     <div><div class="v2199-type">⚠ ${v2194Esc(v2199IssueLabel(x.type))}</div><div class="v2199-meta">${v2194Esc(x.checkIn||"-")} → ${v2194Esc(x.checkOut||"-")}${guest?`<br>Admin: ${v2194Esc(guest)} · ${v2194Esc(x.admin.checkIn)} → ${v2194Esc(x.admin.checkOut)}`:""}</div></div>
      <div class="v2199-month">${v2194Esc(v2199MonthLabel(month))}</div>
     </div>
     <div class="v2199-actions">
@@ -9854,16 +9854,17 @@ function v2199GoIssue(index,scope){
  const month=x.month||String(x.checkIn||"").slice(0,7);
  const [y,m]=month.split("-").map(Number);
  v2194TallyDate=v2201ClampMonth(new Date(y,m-1,1));
- v214ActivateTab("upcoming");
+ v214ActivateTab("dashboard");
  setTimeout(()=>{
-  v2194RenderTallyCard("upcoming");
-  const el=document.querySelector(`#v2194UpcomingTallyCalendar [data-v2194-date="${x.checkIn}"]`);
+  v2194RenderTallyCard("dashboard");
+  const el=document.querySelector(`#v2194DashboardTallyCalendar [data-v2194-date="${x.checkIn}"]`);
   if(el){
    el.classList.add("v2195-error-date");
    el.scrollIntoView({behavior:"smooth",block:"center"});
   }else{
-   $("v2194UpcomingTallyCalendar")?.scrollIntoView({behavior:"smooth",block:"start"});
+   $("v2194DashboardTallyCalendar")?.scrollIntoView({behavior:"smooth",block:"start"});
   }
+  v2195OpenIssueChoice(x);
  },130);
 }
 function v2199RequestFromIssue(index,scope){
@@ -11336,7 +11337,7 @@ getTransactions=function(){
  function dateMatch(d,feed=calendar,today=V218.today()){
   if(d.cancelled||d.platform!=='Airbnb'||d.villa!=='VILLA_1')return {label:'',tone:'neutral'};
   if(feed.state!=='ready')return {label:'Tarikh belum disahkan',tone:'neutral'};
-  if(d.co<today)return {label:'Tarikh lampau — iCal mungkin tiada sejarah',tone:'neutral'};
+  if(d.co<=today)return {label:'Tarikh lampau — iCal mungkin tiada sejarah',tone:'neutral'};
   const matches=feed.events.filter(e=>e.checkIn===d.ci&&e.checkOut===d.co);
   if(matches.length)return {label:'✓ Tarikh tally iCal',tone:'ok',matchKey:matches.map(e=>String(e.id||e.checkIn+'|'+e.checkOut)).sort().join('|')};
   if(feed.events.some(e=>e.checkIn<d.co&&e.checkOut>d.ci))return {label:'⚠ Tarikh berbeza',tone:'warn'};
@@ -11361,7 +11362,7 @@ getTransactions=function(){
     const ics=await v2172FetchFeed(source);
     const blocks=String(ics).split('BEGIN:VEVENT').slice(1).filter(b=>!/^STATUS:CANCELLED\s*$/im.test(b));
     const events=v2172ParseIcal(ics,source.platform);
-    if(!events.length||blocks.some(b=>!v2172ParseIcal('BEGIN:VCALENDAR\nBEGIN:VEVENT'+b,source.platform).length))throw Error('Feed kosong atau tarikh tidak sah; semakan tidak boleh dipercayai.');
+    if(!/BEGIN:VCALENDAR/i.test(ics)||!/END:VCALENDAR/i.test(ics)||blocks.some(b=>!v2172ParseIcal('BEGIN:VCALENDAR\nBEGIN:VEVENT'+b,source.platform).length))throw Error('Feed kosong atau tarikh tidak sah; semakan tidak boleh dipercayai.');
     if(auth.currentUser?.uid===uid)calendar={state:'ready',events,at:new Date().toLocaleString('ms-MY',{timeZone:'Asia/Kuala_Lumpur'})};
    }catch(e){if(auth.currentUser?.uid===uid)calendar={state:'error',events:[],at:'',error:e?.message||String(e)};}
    finally{calendarRun=null;render();if(auth.currentUser&&auth.currentUser.uid!==uid)void checkCalendar();}
@@ -11554,6 +11555,37 @@ getTransactions=function(){
   void persist(d,d.actual,box.checked);
  });
 
+ // V2.24.18 — AIRBNB reconciliation uses the identical verified timeline feed.
+ function reconcileAirbnb(events,bookings,today,manual){
+  const valid=(ci,co)=>/^\d{4}-\d{2}-\d{2}$/.test(ci)&&/^\d{4}-\d{2}-\d{2}$/.test(co)&&ci<co&&co>today;
+  const admins=bookings.filter(d=>v2411CalendarActive(d)&&V218.villa(d)==='VILLA_1').map(d=>({d,ci:iso(d.checkIn),co:iso(d.checkOut),platform:platformName(d.platform)})).filter(a=>valid(a.ci,a.co));
+  const unique=new Map(),issues=[],matched=new Set();
+  const month=ci=>ci.slice(0,7)<today.slice(0,7)?today.slice(0,7):ci.slice(0,7);
+  for(const e of events){const ci=iso(e.checkIn),co=iso(e.checkOut);if(valid(ci,co))unique.set(ci+'|'+co,e);}
+  for(const e of unique.values()){
+   const ci=iso(e.checkIn),co=iso(e.checkOut),overlaps=admins.filter(a=>a.ci<co&&a.co>ci);
+   const exact=overlaps.filter(a=>a.platform==='Airbnb'&&a.ci===ci&&a.co===co);
+   if(exact.length){exact.forEach(a=>matched.add(a.d));continue;}
+   if(overlaps.some(a=>a.platform==='Direct')||manual(ci,co))continue;
+   const a=overlaps.find(a=>a.platform==='Airbnb')||overlaps[0];
+   if(a)matched.add(a.d);
+   issues.push({type:a?'DATE_MISMATCH':'MISSING_ADMIN',checkIn:ci,checkOut:co,event:e,admin:a?.d||null,month:month(ci)});
+  }
+  for(const a of admins)if(a.platform==='Airbnb'&&!matched.has(a.d))issues.push({type:'NO_AIRBNB',checkIn:a.ci,checkOut:a.co,event:null,admin:a.d,month:month(a.ci)});
+  return issues.sort((a,b)=>a.checkIn.localeCompare(b.checkIn)||a.checkOut.localeCompare(b.checkOut));
+ }
+ function isVerified(){return !!auth.currentUser&&calendarOwner===auth.currentUser.uid&&calendar.state==='ready'&&v241PlanLoadState==='ready';}
+ window.v2418Ready=isVerified;
+ window.v2418Issues=()=>isVerified()?reconcileAirbnb(calendar.events,bookingCache||[],V218.today(),(ci,co)=>v2194ManualCloseInfo(ci,co).manual):[];
+ window.v2418LatestMonth=()=>{const today=V218.today(),dates=[...(isVerified()?calendar.events:[]),...(bookingCache||[]).filter(d=>v2411CalendarActive(d)&&V218.villa(d)==='VILLA_1')].map(d=>String(d.checkOut||'').slice(0,7)).filter(k=>/^\d{4}-\d{2}$/.test(k)&&k>=today.slice(0,7));return dates.sort().pop()||'';};
+ window.v2418RefreshHealth=()=>{
+  const el=$('v2418CalendarHealth');if(!el)return;
+  const ready=isVerified(),n=window.v2418Issues().length;
+  const state=ready?(n?n+' tempahan perlu semak':'✓ Semua tarikh Airbnb tally'):(calendar.state==='error'?'Airbnb belum disahkan — cuba semula':'Semakan Airbnb / Admin belum selesai');
+  el.innerHTML='<button type="button" class="'+(ready?(n?'problem':'healthy'):'pending')+'" '+(ready?'onclick="v2199OpenErrors(\'dashboard\')"':'disabled')+'>'+esc(state)+'</button><button type="button" class="gray" id="v2418Sync" '+(calendar.state==='loading'?'disabled':'')+'>↻ Semak Airbnb</button>';
+  $('v2418Sync').onclick=()=>checkCalendar();
+  v2197RefreshNavHealth();
+ };
  function planTimelineItems(today){
   const admin=(bookingCache||[]).map((d,index)=>({d,index})).filter(x=>v2411CalendarActive(x.d)&&V218.villa(x.d)==='VILLA_1').map(({d,index})=>{
    const ci=iso(d.checkIn),co=iso(d.checkOut),platform=platformName(d.platform),row={id:d.id,ci,co,platform,villa:'VILLA_1',cancelled:false,dateReview:d.planAirbnbDateReview||null},match=currentMatch(row);
@@ -11561,10 +11593,10 @@ getTransactions=function(){
    return {ci,co,platform,villa:'VILLA_1',name:String(d.guestName||d.guest||'Guest'),code,label:platform==='Airbnb'?match.label:platform==='Direct'?'Direct':'Admin',kind:'admin',index,review:{id:d.id||'',checked:reviewState(row,match),disabled:!auth.currentUser||v241PlanLoadState!=='ready'||busy.has(d.id)||!d.id}};
   }).filter(x=>x.ci&&x.co&&x.ci<x.co);
   const feed=calendarOwner===auth.currentUser?.uid&&calendar.state==='ready'?calendar.events:[];
-  const external=feed.filter(e=>e.checkIn&&e.checkOut&&e.checkIn<e.checkOut&&e.checkOut>=today).map(e=>{
+  const external=feed.filter(e=>e.checkIn&&e.checkOut&&e.checkIn<e.checkOut&&e.checkOut>today).map(e=>{
    const ci=e.checkIn,co=e.checkOut,overlaps=admin.filter(a=>a.ci<co&&a.co>ci);
    const exact=overlaps.some(a=>a.platform==='Airbnb'&&a.ci===ci&&a.co===co),direct=overlaps.some(a=>a.platform==='Direct'),manual=v2194ManualCloseInfo(ci,co).manual;
-   const code=direct?'TALLY_DIRECT':exact?'TALLY':manual?'MANUAL_CLOSE':overlaps.length?'DATE_MISMATCH':'MISSING_ADMIN';
+   const code=exact?'TALLY':direct?'TALLY_DIRECT':manual?'MANUAL_CLOSE':overlaps.length?'DATE_MISMATCH':'MISSING_ADMIN';
    return {ci,co,platform:'Airbnb',name:'Airbnb',code,label:code==='MANUAL_CLOSE'?'Manual Close':code==='DATE_MISMATCH'?'Tarikh berbeza':code==='MISSING_ADMIN'?'Belum masuk Admin':'Tally',kind:'plan-ical'};
   });
   return {admin,external};
@@ -11646,6 +11678,7 @@ getTransactions=function(){
 
  function render(){
   refreshSharedCalendars();
+  window.v2418RefreshHealth?.();
   const panel=$(panelId);if(!panel||panel.classList.contains('hidden'))return;
   const fallback=$('v241PlanCopyFallback');fallback.hidden=true;fallback.value='';
   const today=V218.today(),month=$('v241PlanMonth'),previous=month.value||'all';
@@ -11664,7 +11697,7 @@ getTransactions=function(){
   renderPlanTimeline(today,ready);
  }
  const baseTab=v214ActivateTab;
- v214ActivateTab=function(name){const result=baseTab(name);if(name==='plan'){$(panelId).classList.remove('hidden');if(calendarOwner!==auth.currentUser?.uid)calendar={state:'pending',events:[],at:''};render();if(!calendarRun&&(calendar.state!=='ready'||Date.now()-calendarLastStarted>15000))void checkCalendar();}return result;};
+ v214ActivateTab=function(name){const result=baseTab(name);if(name==='dashboard'&&auth.currentUser&&!calendarRun&&Date.now()-calendarLastStarted>15000)void checkCalendar();if(name==='plan'){$(panelId).classList.remove('hidden');if(calendarOwner!==auth.currentUser?.uid)calendar={state:'pending',events:[],at:''};render();if(!calendarRun&&(calendar.state!=='ready'||Date.now()-calendarLastStarted>15000))void checkCalendar();}return result;};
  window.v214ActivateTab=v214ActivateTab;
  const baseDashboard=updateDashboard;
  updateDashboard=function(...args){const result=baseDashboard.apply(this,args);render();return result;};
