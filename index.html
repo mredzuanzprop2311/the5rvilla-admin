@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>V2.24.18 · THE 5R VILLA ADMIN · SATU KALENDAR</title>
+<title>V2.24.19 · THE 5R VILLA ADMIN · PLAN BULANAN</title>
 <style id="v2418-one-calendar">
 #v2192AirbnbMonitor,#v2169CalendarCard,#v2193UpcomingCalendar,#v2194UpcomingTallyCalendar,#v2196RequestTallyCalendar,#v2413PlanCalendar,#v2194DashboardTallyCalendar .v2411-detail {display:none!important}
 #v2418CalendarHealth{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}
@@ -1297,9 +1297,9 @@ h3{font-size:19px;line-height:1.25;font-weight:800}
 
 <div id="v214Nav" class="v214-tabs">
  <button class="v214-tab active" data-v214-tab="dashboard">Dashboard</button>
+ <button type="button" class="v214-tab" data-v214-tab="plan">Plan Booking</button>
  <button class="v214-tab" data-v214-tab="requests">Guest Requests <span id="v214RequestBadge" class="v214-badge">0</span></button>
  <button class="v214-tab" data-v214-tab="upcoming">Upcoming</button>
- <button type="button" class="v214-tab" data-v214-tab="plan">Plan Booking</button>
  <button class="v214-tab" data-v214-tab="completed">Completed</button>
  <button class="v214-tab" data-v214-tab="villa">Villa Info</button>
  <button class="v214-tab" data-v214-tab="wa">WA Templates</button>
@@ -11489,9 +11489,31 @@ getTransactions=function(){
   }
   return [...keys].sort();
  }
- function shareText(items,showMoney,scope){
-  const clean=s=>String(s).replace(/[\r\n\t]+/g,' ');
-  return ['THE 5R VILLA — PLAN BOOKING',scope,items.length+' tempahan • '+items.reduce((s,d)=>s+d.nights,0)+' malam','',...items.map((d,i)=> (i+1)+'. '+dateText(d.ci)+' → '+dateText(d.co)+' ('+d.nights+' malam)\n'+clean(d.guest)+' • '+clean(d.platform)+' • '+clean(villaName(d.villa))+(showMoney?'\n'+rm(d.amount):''))].join('\n');
+ function shareText(items,showMoney,scope,selectedMonth='all'){
+  const clean=s=>String(s??'').replace(/[\r\n\t]+/g,' ').replace(/[*_~\x60]/g,'').trim();
+  const monthNames=['JANUARI','FEBRUARI','MAC','APRIL','MEI','JUN','JULAI','OGOS','SEPTEMBER','OKTOBER','NOVEMBER','DISEMBER'];
+  const dayShort=['Ahd','Isn','Sel','Rab','Kha','Jum','Sab'];
+  const groups=new Map();
+  const ordered=[...items].sort((a,b)=>a.ci.localeCompare(b.ci)||a.co.localeCompare(b.co)||a.guest.localeCompare(b.guest));
+  for(const d of ordered){
+   const key=selectedMonth==='all'?d.ci.slice(0,7):selectedMonth;
+   if(!groups.has(key))groups.set(key,[]);
+   groups.get(key).push(d);
+  }
+  const shortDate=(date,key)=>{
+   const parts=date.split('-');
+   const day=dayShort[new Date(date+'T00:00:00Z').getUTCDay()]||'';
+   return parts[2]+'/'+parts[1]+(parts[0]!==key.slice(0,4)?'/'+parts[0]:'')+' ('+day+')';
+  };
+  const lines=['*THE 5R VILLA — PLAN BOOKING*',scope,items.length+' tempahan • '+items.reduce((total,d)=>total+d.nights,0)+' malam'];
+  for(const [key,list] of [...groups].sort(([a],[b])=>a.localeCompare(b))){
+   lines.push('','──────────────','*'+monthNames[Number(key.slice(5))-1]+' '+key.slice(0,4)+'*',list.length+' tempahan • '+list.reduce((total,d)=>total+d.nights,0)+' malam');
+   list.forEach((d,i)=>{
+    lines.push('',(i+1)+'. *'+shortDate(d.ci,key)+' → '+shortDate(d.co,key)+'* ('+d.nights+' malam)',clean(d.guest)+' • '+clean(d.platform)+' • '+clean(villaName(d.villa)));
+    if(showMoney)lines.push(rm(d.amount));
+   });
+  }
+  return lines.join('\n');
  }
  function csv(items,showMoney){
   const safe=(v)=>{let s=String(v??'');if(/^[\s]*[=+@-]|^[\t\r\n]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};
@@ -11717,13 +11739,13 @@ getTransactions=function(){
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&auth.currentUser&&Date.now()-calendarLastStarted>15000)void checkCalendar();});
  $('v241PlanWA').onclick=()=>{
   if(!shareAllowed())return;
-  const msg=shareText(selected(),$('v241PlanMoney').checked,scope()),url='https://wa.me/?text='+encodeURIComponent(msg);
+  const msg=shareText(selected(),$('v241PlanMoney').checked,scope(),$('v241PlanMonth').value),url='https://wa.me/?text='+encodeURIComponent(msg);
   if(url.length>10000){alert('Senarai panjang. Pilih Salin senarai atau tapis bulan dahulu.');return;}
   window.open(url,'_blank','noopener,noreferrer');
  };
  $('v241PlanCopy').onclick=async()=>{
   if(!shareAllowed())return;
-  const msg=shareText(selected(),$('v241PlanMoney').checked,scope());
+  const msg=shareText(selected(),$('v241PlanMoney').checked,scope(),$('v241PlanMonth').value);
   try{await navigator.clipboard.writeText(msg);$('v241PlanState').textContent='Senarai disalin. Boleh tampal di WhatsApp.';}
   catch(_){const area=$('v241PlanCopyFallback');area.hidden=false;area.value=msg;area.focus();area.select();$('v241PlanState').textContent='Pilih dan salin teks di bawah.';}
  };
