@@ -3,11 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>V2.24.19 · THE 5R VILLA ADMIN · PLAN BULANAN</title>
+<title>V2.24.20 · THE 5R VILLA ADMIN · STATUS AIRBNB DASHBOARD</title>
 <style id="v2418-one-calendar">
 #v2192AirbnbMonitor,#v2169CalendarCard,#v2193UpcomingCalendar,#v2194UpcomingTallyCalendar,#v2196RequestTallyCalendar,#v2413PlanCalendar,#v2194DashboardTallyCalendar .v2411-detail {display:none!important}
 #v2418CalendarHealth{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}
 #v2418CalendarHealth button{width:auto!important;margin:0!important;min-height:32px;padding:7px 10px;border-radius:8px;font-weight:800}
+#v2420TopHealth{margin:0 0 12px;padding:12px 14px;border:1px solid #d4af37;border-radius:12px;background:#fff;color:#172033;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#v2420TopHealth .v2420-status{flex:1 1 180px;min-width:0}
+#v2420TopHealth .v2420-label{font-size:12px;letter-spacing:.03em;font-weight:800;color:#5b6472}
+#v2420TopHealth .v2420-result{font-size:16px;font-weight:800;line-height:1.35;margin:3px 0}
+#v2420TopHealth .v2420-time{font-size:12px;color:#5b6472}
+#v2420TopHealth[data-tone="healthy"]{background:#ecfdf5;border-color:#86c99e}
+#v2420TopHealth[data-tone="healthy"] .v2420-result{color:#166534}
+#v2420TopHealth[data-tone="problem"]{background:#fff1f2;border-color:#f0a3a3}
+#v2420TopHealth[data-tone="problem"] .v2420-result{color:#b91c1c}
+#v2420TopHealth[data-tone="pending"] .v2420-result{color:#92400e}
+#v2420TopHealth .v2420-actions{display:flex;gap:6px;flex-wrap:wrap}
+#v2420TopHealth button{width:auto!important;margin:0!important;padding:9px 11px;min-height:40px;font-size:13px;font-weight:800;border-radius:8px}
+#v2420TopHealth #v2420Details{background:#123d5c;color:#fff}
+#v2420TopHealth button:disabled{opacity:.55;cursor:not-allowed}
 #v2418CalendarHealth .problem{background:#b91c1c;color:white} #v2418CalendarHealth .healthy{background:#166534;color:white} #v2418CalendarHealth .pending{background:#fef3c7;color:#92400e}
 </style>
 <style>
@@ -1304,7 +1318,19 @@ h3{font-size:19px;line-height:1.25;font-weight:800}
  <button class="v214-tab" data-v214-tab="villa">Villa Info</button>
  <button class="v214-tab" data-v214-tab="wa">WA Templates</button>
 </div>
-<div id="v214DashboardPanel" class="v214-panel"></div>
+<div id="v214DashboardPanel" class="v214-panel">
+ <section id="v2420TopHealth" data-tone="pending" aria-label="Semakan tarikh Airbnb">
+  <div class="v2420-status" role="status" aria-live="polite">
+   <div class="v2420-label">AIRBNB ↔ ADMIN · VILLA 1</div>
+   <div id="v2420Result" class="v2420-result">Semakan Airbnb / Admin belum selesai</div>
+   <div id="v2420Time" class="v2420-time">Tempahan akan datang</div>
+  </div>
+  <div class="v2420-actions">
+   <button type="button" id="v2420Details" disabled>Lihat semakan</button>
+   <button type="button" id="v2420Sync" class="gray" disabled>↻ Semak Airbnb</button>
+  </div>
+ </section>
+</div>
 <div id="v214RequestsPanel" class="v214-panel hidden"></div>
 <div id="v214UpcomingPanel" class="v214-panel hidden">
  <div class="v214-section-head">
@@ -8587,7 +8613,11 @@ function v2189RenderWaAlerts(){
   wrap.className="v2189-wa-wrap";
  }
  // Keep WhatsApp alerts at the very top of Dashboard.
- if(dashboard.firstElementChild!==wrap) dashboard.insertBefore(wrap,dashboard.firstChild);
+ const topHealth=$("v2420TopHealth");
+ if(topHealth&&topHealth.parentElement===dashboard){
+  if(dashboard.firstElementChild!==topHealth)dashboard.prepend(topHealth);
+  if(topHealth.nextElementSibling!==wrap)topHealth.insertAdjacentElement("afterend",wrap);
+ }else if(dashboard.firstElementChild!==wrap)dashboard.insertBefore(wrap,dashboard.firstChild);
  wrap.innerHTML=`<div class="v2189-wa-title">WhatsApp Alert</div>${html||'<div class="v2189-wa-empty">Tiada WhatsApp Check-in / Check-out yang perlu dihantar sekarang.</div>'}`;
  v2211d2PlaceActionBelowWhatsApp();
 }
@@ -11601,11 +11631,22 @@ getTransactions=function(){
  window.v2418Issues=()=>isVerified()?reconcileAirbnb(calendar.events,bookingCache||[],V218.today(),(ci,co)=>v2194ManualCloseInfo(ci,co).manual):[];
  window.v2418LatestMonth=()=>{const today=V218.today(),dates=[...(isVerified()?calendar.events:[]),...(bookingCache||[]).filter(d=>v2411CalendarActive(d)&&V218.villa(d)==='VILLA_1')].map(d=>String(d.checkOut||'').slice(0,7)).filter(k=>/^\d{4}-\d{2}$/.test(k)&&k>=today.slice(0,7));return dates.sort().pop()||'';};
  window.v2418RefreshHealth=()=>{
-  const el=$('v2418CalendarHealth');if(!el)return;
-  const ready=isVerified(),n=window.v2418Issues().length;
+  const el=$('v2418CalendarHealth'),top=$('v2420TopHealth'),dash=$('v214DashboardPanel');
+  const ready=isVerified(),n=ready?window.v2418Issues().length:0;
   const state=ready?(n?n+' tempahan perlu semak':'✓ Semua tarikh Airbnb tally'):(calendar.state==='error'?'Airbnb belum disahkan — cuba semula':'Semakan Airbnb / Admin belum selesai');
-  el.innerHTML='<button type="button" class="'+(ready?(n?'problem':'healthy'):'pending')+'" '+(ready?'onclick="v2199OpenErrors(\'dashboard\')"':'disabled')+'>'+esc(state)+'</button><button type="button" class="gray" id="v2418Sync" '+(calendar.state==='loading'?'disabled':'')+'>↻ Semak Airbnb</button>';
-  $('v2418Sync').onclick=()=>checkCalendar();
+  if(top){
+   if(dash&&dash.firstElementChild!==top)dash.prepend(top);
+   top.dataset.tone=ready?(n?'problem':'healthy'):'pending';
+   $('v2420Result').textContent=state;
+   $('v2420Time').textContent=ready&&calendar.at?'Semakan terakhir: '+calendar.at+' · Tempahan akan datang':'Tempahan akan datang';
+   const details=$('v2420Details'),sync=$('v2420Sync');
+   details.disabled=!ready;details.textContent=n&&ready?'Lihat '+n+' isu':'Lihat semakan';details.onclick=()=>{if(isVerified())v2199OpenErrors('dashboard');};
+   sync.disabled=!auth.currentUser||calendar.state==='loading';sync.onclick=()=>checkCalendar();
+  }
+  if(el){
+   el.innerHTML='<button type="button" class="'+(ready?(n?'problem':'healthy'):'pending')+'" '+(ready?'onclick="v2199OpenErrors(\'dashboard\')"':'disabled')+'>'+esc(state)+'</button><button type="button" class="gray" id="v2418Sync" '+(calendar.state==='loading'?'disabled':'')+'>↻ Semak Airbnb</button>';
+   $('v2418Sync').onclick=()=>checkCalendar();
+  }
   v2197RefreshNavHealth();
  };
  function planTimelineItems(today){
