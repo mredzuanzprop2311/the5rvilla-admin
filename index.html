@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>V2.24.20 · THE 5R VILLA ADMIN · STATUS AIRBNB DASHBOARD</title>
+<title>V2.24.21 · THE 5R VILLA ADMIN · HAD AIRBNB 9 BULAN</title>
 <style id="v2418-one-calendar">
 #v2192AirbnbMonitor,#v2169CalendarCard,#v2193UpcomingCalendar,#v2194UpcomingTallyCalendar,#v2196RequestTallyCalendar,#v2413PlanCalendar,#v2194DashboardTallyCalendar .v2411-detail {display:none!important}
 #v2418CalendarHealth{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}
@@ -5402,22 +5402,35 @@ function v2172IcalDate(raw){
  const m=String(raw||"").match(/(\d{4})(\d{2})(\d{2})/);
  return m?`${m[1]}-${m[2]}-${m[3]}`:"";
 }
-function v2172ParseIcal(ics,platform){
+// Rolling 270-day booking window; reconciliation only, never remove availability blocks.
+function v2421Horizon(today){
+ const day=new Date(String(today)+'T00:00:00Z');
+ if(!Number.isFinite(day.getTime()))return '';
+ day.setUTCDate(day.getUTCDate()+270);return day.toISOString().slice(0,10);
+}
+function v2421IsHorizonBlock(e,today){
+ const cutoff=v2421Horizon(today);
+ const ci=String(e?.checkIn||'').slice(0,10),co=String(e?.checkOut||'').slice(0,10);
+ return !!cutoff&&e?.reservationHint!==true&&/^\d{4}-\d{2}-\d{2}$/.test(ci)&&/^\d{4}-\d{2}-\d{2}$/.test(co)&&ci>=cutoff&&co>ci;
+}
+function v2172ParseIcal(ics,platform,includeReservationHint=false){
  const unfolded=String(ics||"").replace(/\r?\n[ \t]/g,"");
  const blocks=unfolded.split("BEGIN:VEVENT").slice(1).map(x=>x.split("END:VEVENT")[0]||"");
  const out=[];
  for(const block of blocks){
-  const lines=block.split(/\r?\n/);let start="",end="",uid="",status="";
+  const lines=block.split(/\r?\n/);let start="",end="",uid="",status="",reservationHint=false;
   for(const line of lines){
    const idx=line.indexOf(":");if(idx<0)continue;const left=line.slice(0,idx).toUpperCase(),val=line.slice(idx+1).trim();
    if(left.startsWith("DTSTART"))start=v2172IcalDate(val);
    else if(left.startsWith("DTEND"))end=v2172IcalDate(val);
    else if(left==="UID")uid=val;
    else if(left==="STATUS")status=val.toUpperCase();
+   else if(includeReservationHint&&left.split(';')[0]==='SUMMARY'&&/\b(?:reserved|confirmed booking|booking confirmed|reservation)\b/i.test(val)&&!/\b(?:not\s+(?:available|reserved|confirmed)|unavailable|blocked|cancelled|canceled)\b/i.test(val))reservationHint=true;
+   else if(includeReservationHint&&left.split(';')[0]==='DESCRIPTION'&&/reservation\s*(?:url|code|confirmation)|\/hosting\/reservations\/details\//i.test(val))reservationHint=true;
   }
   if(status==="CANCELLED"||!start||!end||end<=start)continue;
   const key=`${platform}|${uid||"no-uid"}|${start}|${end}`;
-  out.push({id:`ical_${String(platform).toLowerCase().replace(/[^a-z0-9]+/g,"_")}_${v2172Hash(key)}`,platform,checkIn:start,checkOut:end,uid:uid||""});
+  out.push({id:`ical_${String(platform).toLowerCase().replace(/[^a-z0-9]+/g,"_")}_${v2172Hash(key)}`,platform,checkIn:start,checkOut:end,uid:uid||"",...(includeReservationHint?{reservationHint}:{})});
  }
  // Deduplicate exact source event IDs.
  const seen=new Set();return out.filter(x=>!seen.has(x.id)&&seen.add(x.id));
@@ -9052,14 +9065,14 @@ function v2411CalendarLane(label,items,days,today){
  const bars=seg.items.map(x=>{
   const date=days[x.start].key;
   const color=v2411CalendarPlatform(x.platform),warn=['NO_AIRBNB','MISSING_ADMIN','DATE_MISMATCH'].includes(x.code);
-  const state=({'TALLY':'✓ Tally','TALLY_DIRECT':'✓ Tally','DIRECT':'Direct','MISSING_ADMIN':'Belum Admin','DATE_MISMATCH':'Tak tally','NO_AIRBNB':'Semak iCal','MANUAL_CLOSE':'Manual close','REQUEST_PENDING':'Request','NO_SYNC':'Tiada iCal','PENDING':'Belum semak','ADMIN':'Admin'})[x.code]||x.label||'';
+  const state=({'TALLY':'✓ Tally','TALLY_DIRECT':'✓ Tally','DIRECT':'Direct','MISSING_ADMIN':'Belum Admin','DATE_MISMATCH':'Tak tally','NO_AIRBNB':'Semak iCal','MANUAL_CLOSE':'Manual close','HORIZON_CLOSE':'Had 9 bulan','REQUEST_PENDING':'Request','NO_SYNC':'Tiada iCal','PENDING':'Belum semak','ADMIN':'Admin'})[x.code]||x.label||'';
   const action=x.kind==='admin'?'viewBooking('+x.index+')':x.kind==='plan-ical'?"document.getElementById('v244CalendarUnmatched').scrollIntoView({block:'nearest'})":"v2194OpenDate('"+date+"')";
   const tooltip=x.name+' · '+x.platform+' · '+x.ci+' → '+x.co+' · '+x.label;
   const name=(x.ci<days[x.start].key?'‹ ':'')+x.name+(x.hasNight&&x.checkout<0&&x.co>v2194DateAdd(days[x.end-1].key,1)?' ›':'');
-  const cls='v2411-bar '+color+(x.kind!=='admin'?' ical':'')+(warn?' issue':'')+(x.code==='MANUAL_CLOSE'?' close':'');
+  const cls='v2411-bar '+color+(x.kind!=='admin'?' ical':'')+(warn?' issue':'')+(['MANUAL_CLOSE','HORIZON_CLOSE'].includes(x.code)?' close':'');
   const layout='grid-column:'+(x.start*2+1)+' / '+(x.end*2+1)+';grid-row:'+(x.lane+1);
   const jump=x.kind==='admin'&&x.review?.id?' data-v2416-guest="'+v2194Esc(x.review.id)+'" data-v2416-scope="'+v2194Esc(x.scope||'plan')+'"':' onclick="'+action+'"';
-  const co=x.checkout>=0?'<button type="button" class="v2416-co '+color+'" style="grid-column:'+(x.checkout*2+1)+' / '+(x.checkout*2+2)+';grid-row:'+(x.lane+1)+'"'+jump+' title="'+v2194Esc(x.name+' · Check-out '+x.co)+'" aria-label="'+v2194Esc(x.name+' check-out '+x.co)+'">CO</button>':'';
+  const co=x.checkout>=0&&x.code!=='HORIZON_CLOSE'?'<button type="button" class="v2416-co '+color+'" style="grid-column:'+(x.checkout*2+1)+' / '+(x.checkout*2+2)+';grid-row:'+(x.lane+1)+'"'+jump+' title="'+v2194Esc(x.name+' · Check-out '+x.co)+'" aria-label="'+v2194Esc(x.name+' check-out '+x.co)+'">CO</button>':'';
   if(!x.hasNight)return co;
   if(x.kind==='admin'&&x.review){
    const r=x.review,checkLabel=(r.checked?'Sudah disemak':'Tandakan semak')+' — '+x.name;
@@ -9073,12 +9086,12 @@ function v2411CalendarTimeline(y,m,today,items=v2411CalendarItems(),showLegend=t
  const dows=['Isn','Sel','Rab','Kha','Jum','Sab','Ahd'];
  const main=items.admin.filter(x=>x.villa==='VILLA_1');
  // Only exceptional external calendar blocks appear in monthly overview.
- const issues=items.external.filter(x=>!['TALLY','TALLY_DIRECT'].includes(x.code)).map(x=>({...x,name:x.code==='MANUAL_CLOSE'?'Tutup':x.code==='REQUEST_PENDING'?'Request':x.platform+' iCal'}));
+ const issues=items.external.filter(x=>!['TALLY','TALLY_DIRECT'].includes(x.code)).map(x=>({...x,name:x.code==='HORIZON_CLOSE'?'Tutup Airbnb':x.code==='MANUAL_CLOSE'?'Tutup':x.code==='REQUEST_PENDING'?'Request':x.platform+' iCal'}));
  const dow='<div class="v2411-grid v2411-header">'+dows.map(x=>'<div class="v2412-dow">'+x+'</div>').join('')+'</div>';
  return '<div class="v2411-timeline">'+dow+v2411CalendarWeeks(y,m,main.concat(issues)).map((days,w)=>{
   const dates=days.map(d=>'<button type="button" class="v2411-day'+(d.key===today?' today':'')+(!d.visible?' out':d.nextMonth?' next':'')+'" '+(d.visible?'data-v2194-date="'+d.key+'" onclick="v2194OpenDate(\''+d.key+'\')"':'disabled')+'><strong>'+d.day+'</strong>'+(d.nextMonth?'<small>'+d.monthLabel+'</small>':'')+'</button>').join('');
   return '<section class="v2411-week" aria-label="Minggu '+(w+1)+'"><div class="v2411-week-inner"><div class="v2411-grid v2411-header v2412-weekdates">'+dates+'</div>'+v2411CalendarLane('',main.concat(issues),days,today)+'</div></section>';
- }).join('')+'</div>'+(showLegend?'<div class="v2411-legend"><span class="d">Direct</span><span class="a">Airbnb</span><span class="b">Booking.com</span><span>✓ Tally tarikh</span><span style="border-bottom:2px solid #c2410c">Perlu semak</span></div><div class="v2194-tally-sub">Petak penuh = malam menginap; separuh petak CO = check-out. Tekan nama untuk lompat ke detail. ✓ Tally ialah padanan iCal; tick selepas semak sendiri.</div>':'');
+ }).join('')+'</div>'+(showLegend?'<div class="v2411-legend"><span class="d">Direct</span><span class="a">Airbnb</span><span class="b">Booking.com</span><span>✓ Tally tarikh</span><span style="background:#e5e7eb;color:#475569">Tutup Airbnb 9 bulan</span><span style="border-bottom:2px solid #c2410c">Perlu semak</span></div><div class="v2194-tally-sub">Petak penuh = malam menginap; separuh petak CO = check-out. Tekan nama untuk lompat ke detail. ✓ Tally ialah padanan iCal; tick selepas semak sendiri.</div>':'');
 }
 
 function v2194RenderTallyCard(target){
@@ -9393,6 +9406,7 @@ v2194OpenDate=function(dateKey){
  const month=String(dateKey).slice(0,7),issues=window.v2418Issues?window.v2418Issues():v2195MonthIssues(month);
  const issue=issues.find(x=>(dateKey>=x.checkIn&&dateKey<x.checkOut)||(x.admin&&dateKey>=String(x.admin.checkIn).slice(0,10)&&dateKey<String(x.admin.checkOut).slice(0,10)));
  if(issue){v2195OpenIssueChoice(issue);return;}
+ if(window.v2421HorizonDate?.(dateKey)&&!v2194DayData(dateKey).admins.length){alert('Tarikh disekat Airbnb selepas had 9 bulan. Bukan rekod booking yang perlu dimasukkan.');return;}
  return v2195BaseOpenDate(dateKey);
 };
 window.v2194OpenDate=v2194OpenDate;
@@ -9852,7 +9866,7 @@ function v2199OpenErrors(scope="dashboard"){
  $("v2199ErrorTitle").textContent=`${scopeName} — Perlu Semak`;
  $("v2199ErrorSub").textContent=scope==="requests"
    ?`Tarikh Airbnb/Admin yang perlukan detail guest + ${activeReq} Guest Request aktif. Tekan terus untuk pergi ke tarikh masalah.`
-   :"Semua tempahan Airbnb akan datang. Bila dibetulkan, tanda merah akan hilang automatik.";
+   :"Tempahan Airbnb akan datang. Sekatan selepas had 9 bulan tidak dikira sebagai booking hilang. Bila dibetulkan, tanda merah akan hilang automatik.";
 
  if(window.v2418Ready&&!window.v2418Ready()){$("v2199ErrorList").innerHTML='<div class="v2199-item">Airbnb atau rekod Admin belum dapat disahkan. Cuba semak semula.</div>';}
  else if(!issues.length){
@@ -11370,13 +11384,13 @@ getTransactions=function(){
   if(d.co<=today)return {label:'Tarikh lampau — iCal mungkin tiada sejarah',tone:'neutral'};
   const matches=feed.events.filter(e=>e.checkIn===d.ci&&e.checkOut===d.co);
   if(matches.length)return {label:'✓ Tarikh tally iCal',tone:'ok',matchKey:matches.map(e=>String(e.id||e.checkIn+'|'+e.checkOut)).sort().join('|')};
-  if(feed.events.some(e=>e.checkIn<d.co&&e.checkOut>d.ci))return {label:'⚠ Tarikh berbeza',tone:'warn'};
+  if(feed.events.some(e=>!v2421IsHorizonBlock(e,today)&&e.checkIn<d.co&&e.checkOut>d.ci))return {label:'⚠ Tarikh berbeza',tone:'warn'};
   return {label:'⚠ Tiada padanan tarikh iCal',tone:'warn'};
  }
  function unmatched(events,admin,today){
   const dates=new Set(admin.filter(d=>d.villa==='VILLA_1'&&!d.cancelled).map(d=>d.ci+'|'+d.co));
   const found=new Map();
-  for(const e of events){const k=e.checkIn+'|'+e.checkOut;if(e.checkOut>=today&&!dates.has(k))found.set(k,e);}
+  for(const e of events){const k=e.checkIn+'|'+e.checkOut;if(e.checkOut>=today&&!dates.has(k)&&!v2421IsHorizonBlock(e,today))found.set(k,e);}
   return [...found.values()].sort((a,b)=>a.checkIn.localeCompare(b.checkIn)||a.checkOut.localeCompare(b.checkOut));
  }
  async function checkCalendar(){
@@ -11391,7 +11405,7 @@ getTransactions=function(){
     // READ ONLY: use the existing calendar-feed endpoint, not the sync writer.
     const ics=await v2172FetchFeed(source);
     const blocks=String(ics).split('BEGIN:VEVENT').slice(1).filter(b=>!/^STATUS:CANCELLED\s*$/im.test(b));
-    const events=v2172ParseIcal(ics,source.platform);
+    const events=v2172ParseIcal(ics,source.platform,true);
     if(!/BEGIN:VCALENDAR/i.test(ics)||!/END:VCALENDAR/i.test(ics)||blocks.some(b=>!v2172ParseIcal('BEGIN:VCALENDAR\nBEGIN:VEVENT'+b,source.platform).length))throw Error('Feed kosong atau tarikh tidak sah; semakan tidak boleh dipercayai.');
     if(auth.currentUser?.uid===uid)calendar={state:'ready',events,at:new Date().toLocaleString('ms-MY',{timeZone:'Asia/Kuala_Lumpur'})};
    }catch(e){if(auth.currentUser?.uid===uid)calendar={state:'error',events:[],at:'',error:e?.message||String(e)};}
@@ -11613,11 +11627,12 @@ getTransactions=function(){
   const admins=bookings.filter(d=>v2411CalendarActive(d)&&V218.villa(d)==='VILLA_1').map(d=>({d,ci:iso(d.checkIn),co:iso(d.checkOut),platform:platformName(d.platform)})).filter(a=>valid(a.ci,a.co));
   const unique=new Map(),issues=[],matched=new Set();
   const month=ci=>ci.slice(0,7)<today.slice(0,7)?today.slice(0,7):ci.slice(0,7);
-  for(const e of events){const ci=iso(e.checkIn),co=iso(e.checkOut);if(valid(ci,co))unique.set(ci+'|'+co,e);}
+  for(const e of events){const ci=iso(e.checkIn),co=iso(e.checkOut),key=ci+'|'+co;if(valid(ci,co)&&(!unique.has(key)||e.reservationHint===true))unique.set(key,e);}
   for(const e of unique.values()){
    const ci=iso(e.checkIn),co=iso(e.checkOut),overlaps=admins.filter(a=>a.ci<co&&a.co>ci);
    const exact=overlaps.filter(a=>a.platform==='Airbnb'&&a.ci===ci&&a.co===co);
    if(exact.length){exact.forEach(a=>matched.add(a.d));continue;}
+   if(v2421IsHorizonBlock(e,today))continue;
    if(overlaps.some(a=>a.platform==='Direct')||manual(ci,co))continue;
    const a=overlaps.find(a=>a.platform==='Airbnb')||overlaps[0];
    if(a)matched.add(a.d);
@@ -11628,6 +11643,7 @@ getTransactions=function(){
  }
  function isVerified(){return !!auth.currentUser&&calendarOwner===auth.currentUser.uid&&calendar.state==='ready'&&v241PlanLoadState==='ready';}
  window.v2418Ready=isVerified;
+ window.v2421HorizonDate=date=>isVerified()&&calendar.events.some(e=>v2421IsHorizonBlock(e,V218.today())&&date>=e.checkIn&&date<e.checkOut);
  window.v2418Issues=()=>isVerified()?reconcileAirbnb(calendar.events,bookingCache||[],V218.today(),(ci,co)=>v2194ManualCloseInfo(ci,co).manual):[];
  window.v2418LatestMonth=()=>{const today=V218.today(),dates=[...(isVerified()?calendar.events:[]),...(bookingCache||[]).filter(d=>v2411CalendarActive(d)&&V218.villa(d)==='VILLA_1')].map(d=>String(d.checkOut||'').slice(0,7)).filter(k=>/^\d{4}-\d{2}$/.test(k)&&k>=today.slice(0,7));return dates.sort().pop()||'';};
  window.v2418RefreshHealth=()=>{
@@ -11638,7 +11654,7 @@ getTransactions=function(){
    if(dash&&dash.firstElementChild!==top)dash.prepend(top);
    top.dataset.tone=ready?(n?'problem':'healthy'):'pending';
    $('v2420Result').textContent=state;
-   $('v2420Time').textContent=ready&&calendar.at?'Semakan terakhir: '+calendar.at+' · Tempahan akan datang':'Tempahan akan datang';
+   $('v2420Time').textContent=ready&&calendar.at?'Semakan terakhir: '+calendar.at+' · Had sekatan: '+v2421Horizon(V218.today()):'Tempahan akan datang';
    const details=$('v2420Details'),sync=$('v2420Sync');
    details.disabled=!ready;details.textContent=n&&ready?'Lihat '+n+' isu':'Lihat semakan';details.onclick=()=>{if(isVerified())v2199OpenErrors('dashboard');};
    sync.disabled=!auth.currentUser||calendar.state==='loading';sync.onclick=()=>checkCalendar();
@@ -11659,8 +11675,8 @@ getTransactions=function(){
   const external=feed.filter(e=>e.checkIn&&e.checkOut&&e.checkIn<e.checkOut&&e.checkOut>today).map(e=>{
    const ci=e.checkIn,co=e.checkOut,overlaps=admin.filter(a=>a.ci<co&&a.co>ci);
    const exact=overlaps.some(a=>a.platform==='Airbnb'&&a.ci===ci&&a.co===co),direct=overlaps.some(a=>a.platform==='Direct'),manual=v2194ManualCloseInfo(ci,co).manual;
-   const code=exact?'TALLY':direct?'TALLY_DIRECT':manual?'MANUAL_CLOSE':overlaps.length?'DATE_MISMATCH':'MISSING_ADMIN';
-   return {ci,co,platform:'Airbnb',name:'Airbnb',code,label:code==='MANUAL_CLOSE'?'Manual Close':code==='DATE_MISMATCH'?'Tarikh berbeza':code==='MISSING_ADMIN'?'Belum masuk Admin':'Tally',kind:'plan-ical'};
+   const code=exact?'TALLY':v2421IsHorizonBlock(e,today)?'HORIZON_CLOSE':direct?'TALLY_DIRECT':manual?'MANUAL_CLOSE':overlaps.length?'DATE_MISMATCH':'MISSING_ADMIN';
+   return {ci,co,platform:'Airbnb',name:'Airbnb',code,label:code==='HORIZON_CLOSE'?'Sekatan Airbnb 9 bulan':code==='MANUAL_CLOSE'?'Manual Close':code==='DATE_MISMATCH'?'Tarikh berbeza':code==='MISSING_ADMIN'?'Belum masuk Admin':'Tally',kind:'plan-ical'};
   });
   return {admin,external};
  }
