@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>V2.24.21 · THE 5R VILLA ADMIN · HAD AIRBNB 9 BULAN</title>
+<title>V2.24.22 · THE 5R VILLA ADMIN · PADANAN BOOKING.COM</title>
 <style id="v2418-one-calendar">
 #v2192AirbnbMonitor,#v2169CalendarCard,#v2193UpcomingCalendar,#v2194UpcomingTallyCalendar,#v2196RequestTallyCalendar,#v2413PlanCalendar,#v2194DashboardTallyCalendar .v2411-detail {display:none!important}
 #v2418CalendarHealth{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}
@@ -11622,6 +11622,11 @@ getTransactions=function(){
  });
 
  // V2.24.18 — AIRBNB reconciliation uses the identical verified timeline feed.
+ // A Booking.com stay blocks the same dates on Airbnb. Only exact dates qualify;
+ // a feed event explicitly marked as an Airbnb reservation still needs review.
+ function bookingComMirror(event,admin){
+  return event?.reservationHint!==true&&admin.platform==='Booking.com'&&admin.ci===event.checkIn&&admin.co===event.checkOut;
+ }
  function reconcileAirbnb(events,bookings,today,manual){
   const valid=(ci,co)=>/^\d{4}-\d{2}-\d{2}$/.test(ci)&&/^\d{4}-\d{2}-\d{2}$/.test(co)&&ci<co&&co>today;
   const admins=bookings.filter(d=>v2411CalendarActive(d)&&V218.villa(d)==='VILLA_1').map(d=>({d,ci:iso(d.checkIn),co:iso(d.checkOut),platform:platformName(d.platform)})).filter(a=>valid(a.ci,a.co));
@@ -11633,6 +11638,7 @@ getTransactions=function(){
    const exact=overlaps.filter(a=>a.platform==='Airbnb'&&a.ci===ci&&a.co===co);
    if(exact.length){exact.forEach(a=>matched.add(a.d));continue;}
    if(v2421IsHorizonBlock(e,today))continue;
+   if(overlaps.some(a=>bookingComMirror(e,a)))continue;
    if(overlaps.some(a=>a.platform==='Direct')||manual(ci,co))continue;
    const a=overlaps.find(a=>a.platform==='Airbnb')||overlaps[0];
    if(a)matched.add(a.d);
@@ -11675,7 +11681,7 @@ getTransactions=function(){
   const external=feed.filter(e=>e.checkIn&&e.checkOut&&e.checkIn<e.checkOut&&e.checkOut>today).map(e=>{
    const ci=e.checkIn,co=e.checkOut,overlaps=admin.filter(a=>a.ci<co&&a.co>ci);
    const exact=overlaps.some(a=>a.platform==='Airbnb'&&a.ci===ci&&a.co===co),direct=overlaps.some(a=>a.platform==='Direct'),manual=v2194ManualCloseInfo(ci,co).manual;
-   const code=exact?'TALLY':v2421IsHorizonBlock(e,today)?'HORIZON_CLOSE':direct?'TALLY_DIRECT':manual?'MANUAL_CLOSE':overlaps.length?'DATE_MISMATCH':'MISSING_ADMIN';
+   const code=exact?'TALLY':v2421IsHorizonBlock(e,today)?'HORIZON_CLOSE':overlaps.some(a=>bookingComMirror(e,a))?'TALLY':direct?'TALLY_DIRECT':manual?'MANUAL_CLOSE':overlaps.length?'DATE_MISMATCH':'MISSING_ADMIN';
    return {ci,co,platform:'Airbnb',name:'Airbnb',code,label:code==='HORIZON_CLOSE'?'Sekatan Airbnb 9 bulan':code==='MANUAL_CLOSE'?'Manual Close':code==='DATE_MISMATCH'?'Tarikh berbeza':code==='MISSING_ADMIN'?'Belum masuk Admin':'Tally',kind:'plan-ical'};
   });
   return {admin,external};
